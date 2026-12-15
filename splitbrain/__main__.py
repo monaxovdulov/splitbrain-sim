@@ -7,7 +7,7 @@ import json
 import webbrowser
 from pathlib import Path
 
-from .orchestrator import DEFAULT_LEGEND, Orchestrator
+from .orchestrator import DEFAULT_LEGEND, Orchestrator, Taxonomy
 from .verify import verify_case
 
 
@@ -153,7 +153,12 @@ def main(argv: list[str] | None = None) -> int:
             finally:
                 orch.close()
         else:
-            orch = Orchestrator(case_dir)
+            taxonomy = Taxonomy.load_default()
+            task_config = taxonomy.data.get("tasks", {}).get(args.task, {})
+            scenario = task_config.get("scenario")
+            orch = Orchestrator(
+                case_dir, taxonomy=taxonomy, scenario=scenario
+            )
             try:
                 result = orch.run(args.task)
             finally:

@@ -133,6 +133,7 @@ class Orchestrator:
         case_id: str = "C_01",
         env_fp: str = "sim-world v1",
         seed_world: bool = True,
+        scenario: str | None = None,
     ) -> None:
         self.case_dir = Path(case_dir)
         self.case_dir.mkdir(parents=True, exist_ok=True)
@@ -142,7 +143,7 @@ class Orchestrator:
         self.case_db = CaseDB.open(self.case_dir)
         self.blobs = BlobStore(self.case_dir)
         self.signer = Signer.open(self.case_dir)
-        self.world = world or SimWorld.load_default()
+        self.world = world or SimWorld.load(scenario or "default")
         self.taxonomy = taxonomy or Taxonomy.load_default()
         self.taxonomy.validate_handlers(ACTION_OPS)
         self.sota: SotaClient = sota or FakeSota()

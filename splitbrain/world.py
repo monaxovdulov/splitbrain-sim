@@ -38,7 +38,13 @@ _TAG_RULES = (
     ("звёзд", "astrology"),
     ("дизайн", "design"),
     ("котик", "cats"),
+    ("кот", "cats"),
     ("мамалыг", "moldovan_food"),
+    ("криптограф", "cryptography"),
+    ("пекарн", "bakery"),
+    ("клон", "conspiracy"),
+    ("заговор", "conspiracy"),
+    ("ветровгейт", "conspiracy"),
 )
 
 
@@ -61,7 +67,17 @@ class SimWorld:
 
     @classmethod
     def load_default(cls) -> "SimWorld":
-        raw = json.loads((DATA_DIR / "world.json").read_text(encoding="utf-8"))
+        return cls.load("default")
+
+    @classmethod
+    def load(cls, name: str = "default") -> "SimWorld":
+        if name in ("", "default", "wallet-in-chisinau-metro"):
+            path = DATA_DIR / "world.json"
+        else:
+            path = DATA_DIR / "scenarios" / f"{name}.json"
+        if not path.exists():
+            raise FileNotFoundError(f"scenario seed not found: {path}")
+        raw = json.loads(path.read_text(encoding="utf-8"))
         return cls(raw)
 
     def entities(self) -> list[dict]:

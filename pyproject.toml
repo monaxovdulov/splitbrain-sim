@@ -16,7 +16,7 @@ build-backend = "setuptools.build_meta"
 include = ["splitbrain*"]
 
 [tool.setuptools.package-data]
-splitbrain = ["data/*.json"]
+splitbrain = ["data/*.json", "data/scenarios/*.json"]
 
 [dependency-groups]
 dev = ["pytest>=8"]

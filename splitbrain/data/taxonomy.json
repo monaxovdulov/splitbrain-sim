@@ -47,6 +47,10 @@
     "SIM-001": {
       "task_type": "entity_resolution",
       "scenario": "wallet-in-chisinau-metro"
+    },
+    "SIM-004": {
+      "task_type": "entity_resolution",
+      "scenario": "vetrovgate"
     }
   },
   "intake_rules": {

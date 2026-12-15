@@ -56,6 +56,7 @@ uv run --no-sync python -m splitbrain demo --dir demo_case --human
 - **Опасная легенда, intake, таксономия и креатив SOTA:** [`docs/06-intake-and-creativity.md`](docs/06-intake-and-creativity.md) — разбор «кошелька в кишинёвском метро», социальные проверки, `request_features`, `propose_capability`.
 - **Грязный интернет и квест «Верни кошелёк» (`SIM-002`):** [`docs/07-dirty-internet-quest.md`](docs/07-dirty-internet-quest.md) — концепт, задача, ловушки для отказов SOTA, мемный правильный путь и спека реализации.
 - **Веб-архив и «Лукум, попугай Хаджи и могила ссылок» (`SIM-003`):** [`docs/08-web-archive-quest.md`](docs/08-web-archive-quest.md) — Стамбул, потерянная коробка с рахат-лукумом, поиск удалённого контента в снимках ArchiveMD, soft-404/вандальные снимки, ROT13, `robots.txt` и RSS, мемный путь и спека.
+- **Сид «Ветровгейт» (`SIM-004`):** [`docs/09-vetrovgate-legend.md`](docs/09-vetrovgate-legend.md) — вымышленная Лимонурия, задержание основателя «Шёпота» и розыск брата-криптографа; конспирология, коты-свидетели, JSON-сид `data/scenarios/vetrovgate.json` и `uv run splitbrain demo --task SIM-004`.
 - **Короткие тексты в Markdown:** [`docs/README.md`](docs/README.md) — сжатые главы по архитектуре, Vault, лестнице отказов, квитанциям и новому intake + расширенный [словарь терминов](docs/05-glossary.md).
 
 ## Ограничения MVP
