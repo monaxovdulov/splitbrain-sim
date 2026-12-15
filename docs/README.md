@@ -18,6 +18,7 @@
 | [`04-async-proofs.md`](04-async-proofs.md) | Очередь `DAG`, `BlobStore`, квитанции и аудит `verify` | `runner.py`, `journal.py`, `blobs.py`, `verify.py` |
 | [`05-glossary.md`](05-glossary.md) | Словарь терминов с аналогиями из Python и ИИ | все модули |
 | [`06-intake-and-creativity.md`](06-intake-and-creativity.md) | Опасная легенда «Кошелёк в кишинёвском метро»: intake → `TaskSpec`, таксономия v2, социальные проверки, `request_features`, `propose_capability` | `intake.py`, `orchestrator.py`, `graph.py`, `world.py` |
+| [`07-dirty-internet-quest.md`](07-dirty-internet-quest.md) | Концепт «грязного интернета» и задача `SIM-002`: паутина ловушек, refusal-триггеры, правильный путь (спойлер) и спека реализации | `world.py`, `graph.py`, `contract.py` (следующий сценарий) |
 
 ## Пять правил проекта в одном абзаце
 
