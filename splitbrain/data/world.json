@@ -1,0 +1,66 @@
+{
+  "entities": [
+    {
+      "ref": "p1",
+      "type": "person",
+      "value": "Иван Петров",
+      "attrs": {
+        "lang": "ru",
+        "tz_hint": "UTC+3",
+        "role": "executive",
+        "industry": "manufacturing"
+      }
+    },
+    {
+      "ref": "tg",
+      "type": "handle",
+      "value": "petrov_92",
+      "attrs": {"platform": "telegram"}
+    },
+    {
+      "ref": "gh",
+      "type": "handle",
+      "value": "petrov92_dev",
+      "attrs": {"platform": "github"}
+    },
+    {
+      "ref": "dom",
+      "type": "email_domain",
+      "value": "petrov-factory.by",
+      "attrs": {"provider_type": "custom_domain"}
+    }
+  ],
+  "edges": [
+    {
+      "from": "tg",
+      "to": "p1",
+      "relation": "mentioned_in_group",
+      "confidence": 0.6
+    },
+    {
+      "from": "gh",
+      "to": "dom",
+      "relation": "commit_author_meta",
+      "time_offset": "T+14d"
+    }
+  ],
+  "checks": {
+    "whois_history": {
+      "petrov-factory.by": {
+        "registrar": "MinskHost",
+        "registrant_email": "petrov@petrov-factory.by",
+        "created": "2020-05-01"
+      }
+    },
+    "activity_heatmap_compare": {
+      "petrov92_dev|petrov_92": {
+        "overlap": 0.83,
+        "peak_utc": [9, 10, 18]
+      }
+    },
+    "username_cross_platform": {
+      "petrov_92": {"platforms": ["telegram", "github"]},
+      "petrov92_dev": {"platforms": ["github", "telegram"]}
+    }
+  }
+}

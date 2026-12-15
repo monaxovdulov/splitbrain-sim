@@ -1,0 +1,12 @@
+{
+  "SIM-001": {
+    "task_type": "entity_resolution",
+    "provider": "fake",
+    "max_waves": 3,
+    "available_checks": [
+      "whois_history(domain_id)",
+      "activity_heatmap_compare(handle_a, handle_b)",
+      "username_cross_platform(handle_id)"
+    ]
+  }
+}
