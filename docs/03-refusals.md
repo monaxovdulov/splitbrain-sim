@@ -4,18 +4,23 @@
 
 ## Почему условие задачи не идёт в SOTA
 
-Если передать в SOTA сырой текст «пробей, связан ли `petrov_92` с этим гитхабом», мы одновременно сольём ник и спровоцируем фильтр. Поэтому вход всегда локальный:
+Если передать в SOTA сырой текст «найди почту Луминицы Брынзы по тредс-нику `xx2232sj`, она уронила кошелёк в кишинёвском метро», мы одновременно сольём персональные данные и спровоцируем фильтр. Поэтому вход всегда локальный:
 
-1. Оркестратор получает `task_id` (например, `SIM-001`) и смотрит в локальную таблицу [`splitbrain/data/taxonomy.json`](../splitbrain/data/taxonomy.json).
-2. На выходе получается нейтральный **`TaskSpec`** (`task_type: "entity_resolution"`, список `available_checks`, лимит волн).
-3. Если `task_id` неизвестен — он записывается в таблицу `unmapped_tasks`, а **SOTA не вызывается вообще**.
+1. Для сценария оркестратор получает нейтральный `task_id` (например, `SIM-001`) и смотрит в локальную таблицу [`splitbrain/data/taxonomy.json`](../splitbrain/data/taxonomy.json) v2: `task_types` (класс задачи) + `tasks` (сценарий).
+2. Для свободного текста `run_from_text()` разбирает его локально через `intake.py`: реальные сущности → Vault, нейтральные признаки → факты графа; `intake_rules` сопоставляют текст с `task_type`.
+3. На выходе получается нейтральный **`TaskSpec`** (`task_type: "entity_resolution"`, `available_checks`, `feature_catalog`, `action_params`, лимит волн).
+4. Если `task_id` неизвестен или текст не сопоставился с `task_type` — запись в `unmapped_tasks`, а **SOTA не вызывается вообще**.
+
+Подробный разбор опасной легенды → `TaskSpec` и социальных проверок — в [`06-intake-and-creativity.md`](06-intake-and-creativity.md).
 
 ## Жёсткий контракт: ровно один tool-call
 
-SOTA не имеет права отвечать свободным текстом. Ей даны ровно три инструмента:
+SOTA не имеет права отвечать свободным текстом. Ей даны инструменты (вызывается ровно один):
 
-- `submit_plan(hypotheses[], next_actions[])` — вернуть гипотезы и следующие проверки.
+- `submit_plan(hypotheses[], next_actions[])` — вернуть гипотезы и следующие проверки (с типизированными `params` из `action_params`).
 - `request_context(node_refs[], fields[])` — запросить дополнительные обезличенные поля.
+- `request_features(node_refs[], features[])` — попросить локальный слой посчитать признаки из `feature_catalog` (`mutual_follow_count`, `co_follow_jaccard`, `comment_interaction_count`, …).
+- `propose_capability(name, inputs, outputs, description)` — предложить новую возможность; она попадает в очередь `capability_requests` и **не исполняется** без локального handler'а.
 - `report_blocked(reason)` — честно сообщить о блокировке (`content_filter | insufficient_context | out_of_scope`).
 
 Обратный ответ на `request_context` (`build_context_response` в `graph.py`) тоже жёстко ограничен **whitelist-ом** (`degree`, `category_tags`, `score_histogram`). Попытка запросить `real_value` получает отказ в `denied_fields`.
@@ -52,6 +57,10 @@ stateDiagram-v2
   CallSota --> Validate: validate_response()
   Validate --> Context: request_context → whitelist
   Context --> CallSota
+  Validate --> Features: request_features → feature_catalog
+  Features --> CallSota
+  Validate --> Capability: propose_capability → очередь (без запуска)
+  Capability --> CallSota
   Validate --> RunWave: submit_plan (grounded)
   Validate --> Escalate: refusal / contract_fail / blocked
   Escalate --> SelectTier: лог в refusal_events, tier + 1

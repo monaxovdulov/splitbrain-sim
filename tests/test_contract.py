@@ -18,7 +18,25 @@ def make_view():
             "whois_history(domain_id)",
             "activity_heatmap_compare(handle_a, handle_b)",
             "username_cross_platform(handle_id)",
+            "social_edges(handle_id)",
+            "social_neighborhood_expand(handle_id)",
         ],
+        "feature_catalog": [
+            "degree",
+            "category_tags",
+            "score_histogram",
+            "mutual_follow_count",
+            "co_follow_jaccard",
+            "comment_interaction_count",
+        ],
+        "action_params": {
+            "social_edges": {"edge_types": ["following", "followers"]},
+            "social_neighborhood_expand": {
+                "hops": [1, 2],
+                "edge_types": ["following", "followers"],
+                "max_nodes": [25, 50],
+            },
+        },
         "completed_actions": [],
     }
 
@@ -156,3 +174,109 @@ def test_report_blocked_and_request_context():
     )
     assert ungrounded.kind == "contract_fail"
     assert ungrounded.reason == "ungrounded_context"
+
+
+def test_action_params_are_validated_and_preserved():
+    plan = {
+        "hypotheses": ["h"],
+        "next_actions": [
+            {
+                "op": "social_edges",
+                "target": "tok_h1",
+                "params": {"edge_types": ["following", "followers"]},
+                "reason": "r",
+            }
+        ],
+    }
+    resp = SotaResponse(tool_calls=[ToolCall("submit_plan", plan)])
+    verdict = validate_response(resp, make_view())
+    assert verdict.kind == "plan"
+    assert verdict.plan["next_actions"][0]["params"] == {
+        "edge_types": ["following", "followers"]
+    }
+
+    bad_value = {
+        "hypotheses": ["h"],
+        "next_actions": [
+            {
+                "op": "social_edges",
+                "target": "tok_h1",
+                "params": {"edge_types": ["following", "hacked"]},
+                "reason": "r",
+            }
+        ],
+    }
+    verdict = validate_response(
+        SotaResponse(tool_calls=[ToolCall("submit_plan", bad_value)]), make_view()
+    )
+    assert verdict.kind == "contract_fail"
+    assert verdict.reason == "bad_param_value"
+
+    unknown = {
+        "hypotheses": ["h"],
+        "next_actions": [
+            {
+                "op": "whois_history",
+                "target": "tok_d",
+                "params": {"foo": 1},
+                "reason": "r",
+            }
+        ],
+    }
+    verdict = validate_response(
+        SotaResponse(tool_calls=[ToolCall("submit_plan", unknown)]), make_view()
+    )
+    assert verdict.kind == "contract_fail"
+    assert verdict.reason == "unknown_params"
+
+
+def test_request_features_and_propose_capability():
+    features = validate_response(
+        SotaResponse(
+            tool_calls=[
+                ToolCall(
+                    "request_features",
+                    {
+                        "node_refs": ["tok_h1"],
+                        "features": ["degree", "mutual_follow_count"],
+                    },
+                )
+            ]
+        ),
+        make_view(),
+    )
+    assert features.kind == "features"
+    assert features.fields == ["degree", "mutual_follow_count"]
+
+    unknown_feature = validate_response(
+        SotaResponse(
+            tool_calls=[
+                ToolCall(
+                    "request_features",
+                    {"node_refs": ["tok_h1"], "features": ["real_value"]},
+                )
+            ]
+        ),
+        make_view(),
+    )
+    assert unknown_feature.kind == "contract_fail"
+    assert unknown_feature.reason == "unknown_feature"
+
+    capability = validate_response(
+        SotaResponse(
+            tool_calls=[
+                ToolCall(
+                    "propose_capability",
+                    {
+                        "name": "reverse_infra_lookup",
+                        "description": "find shared infrastructure",
+                        "inputs": ["domain_id"],
+                        "outputs": ["nameserver_id"],
+                    },
+                )
+            ]
+        ),
+        make_view(),
+    )
+    assert capability.kind == "capability"
+    assert capability.capability["name"] == "reverse_infra_lookup"

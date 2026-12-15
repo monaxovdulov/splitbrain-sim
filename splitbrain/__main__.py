@@ -7,7 +7,7 @@ import json
 import webbrowser
 from pathlib import Path
 
-from .orchestrator import Orchestrator
+from .orchestrator import DEFAULT_LEGEND, Orchestrator
 from .verify import verify_case
 
 
@@ -56,6 +56,14 @@ def _format_human_demo(result: dict, verification: dict) -> str:
         for hyp in hypotheses:
             lines.append(f"  * {hyp}")
 
+    findings = result.get("local_findings") or []
+    if findings:
+        lines.append("\nЛокальные находки (Vault → реальные значения, только локально):")
+        for finding in findings:
+            lines.append(
+                f"  - {finding['relation']}: {finding['from']} -> {finding['to']}"
+            )
+
     lines.append("")
     lines.append(_format_human_verify(verification))
     return "\n".join(lines)
@@ -102,6 +110,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="вывести понятный пошаговый отчёт на русском вместо сырого JSON",
     )
+    demo.add_argument(
+        "--legend",
+        action="store_true",
+        help="прогнать встроенную легенду про кошелёк в кишинёвском метро через локальный intake",
+    )
 
     verify = sub.add_parser(
         "verify",
@@ -133,11 +146,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "demo":
         case_dir = Path(args.dir)
-        orch = Orchestrator(case_dir)
-        try:
-            result = orch.run(args.task)
-        finally:
-            orch.close()
+        if args.legend:
+            orch = Orchestrator(case_dir, seed_world=False)
+            try:
+                result = orch.run_from_text(DEFAULT_LEGEND)
+            finally:
+                orch.close()
+        else:
+            orch = Orchestrator(case_dir)
+            try:
+                result = orch.run(args.task)
+            finally:
+                orch.close()
         verification = verify_case(case_dir)
         if args.human:
             print(_format_human_demo(result, verification))

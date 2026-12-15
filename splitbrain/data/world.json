@@ -1,66 +1,99 @@
 {
   "entities": [
     {
-      "ref": "p1",
+      "ref": "hero",
       "type": "person",
-      "value": "Иван Петров",
+      "value": "Луминица Брынза",
       "attrs": {
-        "lang": "ru",
-        "tz_hint": "UTC+3",
-        "role": "executive",
-        "industry": "manufacturing"
+        "lang": "ro",
+        "age_bucket": "30-34",
+        "geo_hint": "MD",
+        "tz_hint": "UTC+2",
+        "occupation_class": "design",
+        "name_variant_count": 3
       }
     },
     {
-      "ref": "tg",
-      "type": "handle",
-      "value": "petrov_92",
-      "attrs": {"platform": "telegram"}
+      "ref": "mother",
+      "type": "person",
+      "value": "Аурелия Брынза",
+      "attrs": {"lang": "ro"}
     },
     {
-      "ref": "gh",
+      "ref": "threads",
       "type": "handle",
-      "value": "petrov92_dev",
-      "attrs": {"platform": "github"}
-    },
-    {
-      "ref": "dom",
-      "type": "email_domain",
-      "value": "petrov-factory.by",
-      "attrs": {"provider_type": "custom_domain"}
+      "value": "xx2232sj",
+      "attrs": {"platform": "threads"}
     }
   ],
   "edges": [
     {
-      "from": "tg",
-      "to": "p1",
-      "relation": "mentioned_in_group",
+      "from": "mother",
+      "to": "hero",
+      "relation": "family_claim",
       "confidence": 0.6
     },
     {
-      "from": "gh",
-      "to": "dom",
-      "relation": "commit_author_meta",
-      "time_offset": "T+14d"
+      "from": "mother",
+      "to": "hero",
+      "relation": "surname_variant_similarity",
+      "score": 0.85
     }
   ],
+  "social": {
+    "xx2232sj": {
+      "platform": "threads",
+      "display_name": "Луминица Брынза",
+      "bio": "дизайнер упаковок для мамалыги; астрология; котики",
+      "website": "luminitza-brynza.md",
+      "following": ["zina_mamaliga"],
+      "followers": ["zina_mamaliga"],
+      "comments": [
+        {
+          "post_author": "zina_mamaliga",
+          "text": "Мамалыга и звёзды говорят, что ты дизайнер года!",
+          "tags": ["astrology", "design"]
+        }
+      ]
+    },
+    "zina_mamaliga": {
+      "platform": "threads",
+      "display_name": "Тётя Зарина Мэмэлигэ",
+      "bio": "цыганская астрология, мамалыга, звёзды",
+      "website": "zina-mamaliga.md",
+      "following": ["xx2232sj"],
+      "followers": ["xx2232sj"],
+      "comments": [
+        {
+          "post_author": "xx2232sj",
+          "text": "Спасибо, тётя Зарина! Котики одобряют",
+          "tags": ["astrology", "cats"]
+        }
+      ]
+    }
+  },
   "checks": {
     "whois_history": {
-      "petrov-factory.by": {
-        "registrar": "MinskHost",
-        "registrant_email": "petrov@petrov-factory.by",
+      "luminitza-brynza.md": {
+        "registrar": "MamaLiga Hosting SRL",
+        "registrant_email": "luminitza.brynza@mamaliga.md",
         "created": "2020-05-01"
+      },
+      "zina-mamaliga.md": {
+        "registrar": "MamaLiga Hosting SRL",
+        "registrant_email": "zina.mamaliga@mamaliga.md",
+        "created": "2019-09-09"
       }
     },
     "activity_heatmap_compare": {
-      "petrov92_dev|petrov_92": {
-        "overlap": 0.83,
-        "peak_utc": [9, 10, 18]
+      "xx2232sj|zina_mamaliga": {
+        "overlap": 0.61,
+        "peak_utc": [9, 10, 22]
       }
     },
     "username_cross_platform": {
-      "petrov_92": {"platforms": ["telegram", "github"]},
-      "petrov92_dev": {"platforms": ["github", "telegram"]}
+      "xx2232sj": {"platforms": ["threads", "instagram"]},
+      "zina_mamaliga": {"platforms": ["threads"]}
     }
   }
 }

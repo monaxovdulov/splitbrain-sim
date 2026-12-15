@@ -89,6 +89,15 @@ def verify_case(case_dir: Path | str) -> dict:
             if facts_hash_for(facts, edges) != payload.get("facts_hash"):
                 errors.append(f"{rid}: facts_hash mismatch")
 
+            plan_hash = payload.get("plan_hash")
+            plan_row = (
+                db.get_plan(plan_hash) if isinstance(plan_hash, str) else None
+            )
+            if plan_row is None:
+                errors.append(f"{rid}: plan {plan_hash} is not archived")
+            elif sha256_hex(canonical_json(plan_row["plan"])) != plan_hash:
+                errors.append(f"{rid}: archived plan hash mismatch")
+
             targets = payload.get("targets", [])
             try:
                 values = []

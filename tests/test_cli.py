@@ -25,3 +25,20 @@ def test_cli_learn_prints_index_path(capsys):
     assert main(["learn"]) == 0
     out = capsys.readouterr().out
     assert "index.html" in out
+
+
+def test_cli_demo_from_raw_legend(tmp_path, capsys):
+    case_dir = tmp_path / "legend_case"
+    assert main(["demo", "--dir", str(case_dir), "--legend"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["verification"]["ok"] is True
+    assert out["result"]["intake"]["parsed_handle"] is True
+    assert any(
+        item["to"] == "luminitza.brynza@mamaliga.md"
+        for item in out["result"]["local_findings"]
+    )
+
+    assert main(["demo", "--dir", str(case_dir), "--legend", "--human"]) == 0
+    human = capsys.readouterr().out
+    assert "Локальные находки" in human
+    assert "luminitza.brynza@mamaliga.md" in human

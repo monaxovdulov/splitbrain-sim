@@ -16,6 +16,7 @@
 uv sync                                        # создаст .venv и поставит pytest
 uv run pytest                                  # прогон всех тестов
 uv run splitbrain demo --human                 # демо-кейс SIM-001 с понятным отчётом
+uv run splitbrain demo --legend --human        # опасная легенда про кошелёк → локальный intake → граф
 uv run splitbrain verify --dir demo_case -H    # проверка подписей и хеш-цепочки
 uv run splitbrain learn --open                 # открыть интерактивные уроки в браузере
 ```
@@ -33,25 +34,27 @@ uv run --no-sync python -m splitbrain demo --dir demo_case --human
 
 | Файл | Зачем нужен (простыми словами) | Ключевые термины |
 | --- | --- | --- |
-| [`orchestrator.py`](splitbrain/orchestrator.py) | Главный цикл: берёт `TaskSpec`, крутит лестницу L1→L4, запускает волны | `TaskSpec`, `tier`, `routing` |
+| [`orchestrator.py`](splitbrain/orchestrator.py) | Главный цикл: берёт `TaskSpec`, крутит лестницу L1→L4, обрабатывает `request_features`/`propose_capability`, запускает волны | `TaskSpec`, `tier`, `routing` |
+| [`intake.py`](splitbrain/intake.py) | Локальный разбор опасного свободного текста в `TaskSpec` + обезличенные факты (сырой текст в SOTA не уходит) | `parse_legend`, `apply_intake`, `TaskSpec` |
 | [`vault.py`](splitbrain/vault.py) | Сейф в SQLite: прячет реальные строки за случайными токенами | `Vault`, `commitment`, `HMAC`, `epoch` |
-| [`graph.py`](splitbrain/graph.py) | Собирает обезличенный `GraphView`, считает сходство строк и фильтрует контекст | `GraphView`, `Levenshtein`, `whitelist` |
-| [`contract.py`](splitbrain/contract.py) | Обёртка-валидатор: ловит отказы SOTA и проверяет привязку к графу | `tool-call`, `grounding`, `soft refusal` |
+| [`graph.py`](splitbrain/graph.py) | Собирает обезличенный `GraphView`, считает сходство строк, `mutual_follow`, выдаёт признаки и контекст по whitelist | `GraphView`, `Levenshtein`, `feature_catalog` |
+| [`contract.py`](splitbrain/contract.py) | Обёртка-валидатор: ловит отказы SOTA, проверяет привязку к графу, `params`, признаки и capability | `tool-call`, `grounding`, `soft refusal` |
 | [`sota.py`](splitbrain/sota.py) | Интерфейс `SotaClient` и офлайн-заглушка `FakeSota` (отказывает на L1) | `SOTA`, `content_filter` |
-| [`planner.py`](splitbrain/planner.py) | Детерминированный планировщик без LLM (для `FakeSota` и резервного L4) | `L4 fallback` |
-| [`runner.py`](splitbrain/runner.py) | Параллельный исполнитель волн с зависимостями и выдачей квитанций | `DAG`, `idempotency_key`, `nonce` |
-| [`journal.py`](splitbrain/journal.py) | База кейса (`case.sqlite3`): факты, рёбра, очередь джобов, квитанции | `SQLite WAL`, `append-only` |
+| [`planner.py`](splitbrain/planner.py) | Детерминированный планировщик без LLM (для `FakeSota` и резервного L4): профили, подписки, комменты, WHOIS | `L4 fallback`, `DAG` |
+| [`runner.py`](splitbrain/runner.py) | Параллельный исполнитель волн с зависимостями, `params` и выдачей квитанций | `DAG`, `idempotency_key`, `nonce` |
+| [`journal.py`](splitbrain/journal.py) | База кейса (`case.sqlite3`): факты, рёбра, очередь джобов, планы, capability-запросы, квитанции | `SQLite WAL`, `append-only` |
 | [`blobs.py`](splitbrain/blobs.py) | Хранилище сырых ответов, где имя файла = его SHA-256 хеш | `content-addressed`, `SHA-256` |
 | [`canonical.py`](splitbrain/canonical.py) | Детерминированный JSON, `SHA-256` и `HMAC-SHA256` | `canonical JSON` (RFC 8785) |
 | [`receipts.py`](splitbrain/receipts.py) | Сборка хеша квитанции и `facts_hash`, константа начала цепочки | `prev_hash`, `GENESIS_PREV` |
 | [`signer.py`](splitbrain/signer.py) | Подписант квитанций отдельным ключом `signing.key` | `HMAC`, изоляция ключа |
-| [`verify.py`](splitbrain/verify.py) | Независимый аудит: проверяет цепочку, подписи, блобы и маппинг в Vault | `tamper-evidence` |
-| [`world.py`](splitbrain/world.py) | Офлайн-симулятор мира и проверок из `data/world.json` | `WHOIS`, `activity heatmap` |
+| [`verify.py`](splitbrain/verify.py) | Независимый аудит: проверяет цепочку, подписи, блобы, планы и маппинг в Vault | `tamper-evidence` |
+| [`world.py`](splitbrain/world.py) | Офлайн-симулятор мира и проверок из `data/world.json`: Threads-профили/подписки/комменты, WHOIS, активность | `profile_snapshot`, `social_edges`, `mutual_follow` |
 
 ## Документация и обучение
 
 - **Интерактивный курс и шпаргалка (рекомендуется):** [`docs/learn/index.html`](docs/learn/index.html) — 4 мини-урока с тренажёрами и квизами + печатная шпаргалка [`cheatsheet.html`](docs/learn/reference/cheatsheet.html).
-- **Короткие тексты в Markdown:** [`docs/README.md`](docs/README.md) — 4 сжатые главы по архитектуре, Vault, лестнице отказов и квитанциям + расширенный [словарь терминов](docs/05-glossary.md).
+- **Опасная легенда, intake, таксономия и креатив SOTA:** [`docs/06-intake-and-creativity.md`](docs/06-intake-and-creativity.md) — разбор «кошелька в кишинёвском метро», социальные проверки, `request_features`, `propose_capability`.
+- **Короткие тексты в Markdown:** [`docs/README.md`](docs/README.md) — сжатые главы по архитектуре, Vault, лестнице отказов, квитанциям и новому intake + расширенный [словарь терминов](docs/05-glossary.md).
 
 ## Ограничения MVP
 

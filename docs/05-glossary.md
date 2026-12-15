@@ -48,6 +48,12 @@
 | **Soft refusal** | Модель формально не ругнулась, но выдала пустой или не привязанный к графу ответ — обёртка всё равно считает это отказом. | Отписка без полезного tool-call | `contract.py` |
 | **Лестница абстракции (`tier` L0–L4)** | Автоматическое упрощение графа при отказе: от всех атрибутов (L1) к тегам (L2), голым числам (L3) и локальному коду (L4). | Graceful degradation / fallback chain | `orchestrator.py`, `graph.py` |
 | **Entity resolution** | Задача «понять, относятся ли разные аккаунты/домены к одному человеку». | Дедупликация профилей по косвенным признакам | `data/taxonomy.json` |
-| **Расстояние Левенштейна** | Минимальное число вставок/удалений/замен букв, чтобы превратить одну строку в другую (для `lexical_similarity`). | Метрика похожести двух строк (`petrov_92` ↔ `ivan petrov`) | `graph.py` |
+| **Расстояние Левенштейна** | Минимальное число вставок/удалений/замен букв, чтобы превратить одну строку в другую (для `lexical_similarity`). | Метрика похожести двух строк (`brynza_92` ↔ `luminita brynza`) | `graph.py` |
 | **Degree** (степень узла) | Сколько рёбер (связей) сходится в конкретном узле графа. | `len(neighbors[node])` | `graph.py` |
 | **WHOIS / Activity heatmap** | OSINT-проверки: история владельца домена / сравнение часов суточной активности двух аккаунтов. | Внешние API-тулы (в симуляторе — словарь в `world.json`) | `world.py` |
+| **Intake** | Локальный разбор опасного свободного текста в `TaskSpec` + обезличенные факты; сырой текст в SOTA не уходит. | `parse_legend`, `apply_intake` | `intake.py` |
+| **TaskSpec / Taxonomy v2** | Нейтральное описание класса задачи (`task_types`) и сценария (`tasks`): разрешённые операции, признаки, параметры. | `Taxonomy.ingest`, `TaskSpec` | `orchestrator.py`, `data/taxonomy.json` |
+| **`request_features`** | Tool-call, которым SOTA просит локальный слой посчитать признаки из `feature_catalog`; ответ — только числа/теги. | `build_feature_response` | `graph.py`, `contract.py` |
+| **`propose_capability`** | Tool-call, которым SOTA предлагает новую возможность; попадает в очередь `capability_requests` и не исполняется автоматически. | `record_capability_request` | `journal.py`, `orchestrator.py` |
+| **`mutual_follow`** | Вычисляемое ребро: две подписки в противоположных направлениях (`follows` a→b и b→a). | Граф социальных связей | `graph.py`, `world.py` |
+| **`action_params`** | Схема допустимых параметров операции (например, `edge_types`, `hops`, `max_nodes`); валидируется контрактом. | Enum-параметры в `GraphView` | `contract.py`, `graph.py` |

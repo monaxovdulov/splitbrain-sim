@@ -17,11 +17,12 @@
 | [`03-refusals.md`](03-refusals.md) | `TaskSpec`, контракт из 3 tool-calls, лестница L0–L4 | `contract.py`, `orchestrator.py`, `sota.py` |
 | [`04-async-proofs.md`](04-async-proofs.md) | Очередь `DAG`, `BlobStore`, квитанции и аудит `verify` | `runner.py`, `journal.py`, `blobs.py`, `verify.py` |
 | [`05-glossary.md`](05-glossary.md) | Словарь терминов с аналогиями из Python и ИИ | все модули |
+| [`06-intake-and-creativity.md`](06-intake-and-creativity.md) | Опасная легенда «Кошелёк в кишинёвском метро»: intake → `TaskSpec`, таксономия v2, социальные проверки, `request_features`, `propose_capability` | `intake.py`, `orchestrator.py`, `graph.py`, `world.py` |
 
 ## Пять правил проекта в одном абзаце
 
-1. **Истина живёт локально.** Реальные имена, ники и домены лежат только в `Vault` (SQLite). SOTA их не видит никогда.
-2. **Вход задачи — не промпт.** Сырое условие превращается локально в `TaskSpec` по таблице `taxonomy.json`.
-3. **SOTA — чистая функция без памяти.** Получает `TaskSpec` + обезличенный `GraphView`, обязана вызвать ровно один инструмент (`submit_plan`, `request_context` или `report_blocked`).
+1. **Истина живёт локально.** Реальные имена, ники, города, даты и домены лежат только в `Vault` (SQLite). SOTA их не видит никогда.
+2. **Вход задачи — не промпт.** Сырое условие разбирается локально (`intake.py`): реальные значения → Vault, нейтральные признаки → факты; таксономия v2 (`taxonomy.json`: `task_types` + `tasks` + `intake_rules`) даёт `TaskSpec`. Неизвестный текст → `unmapped_tasks`, без вызова SOTA.
+3. **SOTA — чистая функция без памяти.** Получает `TaskSpec` + обезличенный `GraphView` и обязана вызвать ровно один инструмент: `submit_plan`, `request_context`, `request_features`, `propose_capability` или `report_blocked`.
 4. **Отказ ловит обёртка, а не модель.** Нет валидного tool-call → оркестратор сам поднимает уровень абстракции `tier + 1` с чистым шаблоном и запоминает рабочий уровень в `routing`.
-5. **Факт = подписанная квитанция.** Сырые ответы лежат по `SHA-256` в `BlobStore`, а `WaveRunner` подписывает `receipt` с `prev_hash`. LLM ничего не подписывает.
+5. **Факт = подписанная квитанция.** Сырые ответы лежат по `SHA-256` в `BlobStore`, планы — в таблице `plans`, а `WaveRunner` подписывает `receipt` с `prev_hash`. LLM ничего не подписывает и ничем не исполняет `propose_capability` без локального handler'а.

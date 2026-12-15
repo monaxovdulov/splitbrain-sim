@@ -52,6 +52,7 @@ class WaveRunner:
         actions = plan.get("next_actions", [])
         if not actions:
             return []
+        self.case_db.record_plan(plan_hash, wave_id, plan)
 
         action_ids: list[str] = []
         for idx, action in enumerate(actions):
@@ -72,8 +73,11 @@ class WaveRunner:
                 commitment = self.vault.resolve_token(token)
                 targets.append({"commitment": commitment, "token": token})
             commitments = [t["commitment"] for t in targets]
+            params = dict(action.get("params", {}) or {})
             idem = sha256_hex(
-                canonical_json([self.case_id, wave_id, action["op"], commitments])
+                canonical_json(
+                    [self.case_id, wave_id, action["op"], commitments, params]
+                )
             )
             job_id = "J_" + idem[:12]
             action_job[action_ids[idx]] = job_id
@@ -81,6 +85,7 @@ class WaveRunner:
                 {
                     "action": action,
                     "targets": targets,
+                    "params": params,
                     "idem": idem,
                     "job_id": job_id,
                     "deps": action.get("depends_on", []),
@@ -102,6 +107,7 @@ class WaveRunner:
                 targets=spec["targets"],
                 depends_on=dep_ids,
                 idempotency_key=spec["idem"],
+                params=spec["params"],
             )
 
         jobs = {
@@ -165,10 +171,13 @@ class WaveRunner:
     def _execute_job(self, job: dict) -> dict:
         started_at = utc_now()
         targets = job["targets"]
+        params = job.get("params", {}) or {}
         real_args = [
             self.vault.resolve_commitment(t["commitment"])[1] for t in targets
         ]
-        outcome = execute_action(job["action"], real_args, self.vault, self.world)
+        outcome = execute_action(
+            job["action"], real_args, self.vault, self.world, params=params
+        )
         blob_info = self.blobs.put(outcome.raw)
         artifacts = [
             {
@@ -190,6 +199,7 @@ class WaveRunner:
             "job_id": job["job_id"],
             "attempt": self.case_db.job_attempts(job["job_id"]),
             "action": job["action"],
+            "params": params,
             "targets": [
                 {"commitment": t["commitment"], "token": t["token"]}
                 for t in targets

@@ -15,24 +15,29 @@ def test_wave_runner_dag_idempotency_and_receipts(tmp_path):
         by_type: dict[str, list[str]] = {}
         for node in view["nodes"]:
             by_type.setdefault(node["type"], []).append(node["id"])
-        domain_id = by_type["email_domain"][0]
-        handle_a, handle_b = by_type["handle"][0], by_type["handle"][1]
+        handle_id = by_type["handle"][0]
 
         plan = {
             "hypotheses": ["dag test"],
             "next_actions": [
-                {"id": "a1", "op": "whois_history", "target": domain_id, "reason": "r"},
+                {
+                    "id": "a1",
+                    "op": "profile_snapshot",
+                    "target": handle_id,
+                    "reason": "r",
+                },
                 {
                     "id": "a2",
                     "op": "username_cross_platform",
-                    "target": handle_a,
+                    "target": handle_id,
                     "depends_on": ["a1"],
                     "reason": "r",
                 },
                 {
                     "id": "a3",
-                    "op": "activity_heatmap_compare",
-                    "targets": [handle_a, handle_b],
+                    "op": "post_comments",
+                    "target": handle_id,
+                    "params": {"window": "recent"},
                     "reason": "r",
                 },
             ],
@@ -44,14 +49,16 @@ def test_wave_runner_dag_idempotency_and_receipts(tmp_path):
         jobs = orch.case_db.list_wave_jobs("W_01")
         assert {
             job["action"] for job in jobs
-        } == {"whois_history", "username_cross_platform", "activity_heatmap_compare"}
+        } == {"profile_snapshot", "username_cross_platform", "post_comments"}
         assert all(job["status"] == "done" for job in jobs)
 
-        whois_receipt = next(r for r in receipts if r["action"] == "whois_history")
+        profile_receipt = next(r for r in receipts if r["action"] == "profile_snapshot")
         username_receipt = next(
             r for r in receipts if r["action"] == "username_cross_platform"
         )
-        assert username_receipt["started_at"] >= whois_receipt["ended_at"]
+        comments_receipt = next(r for r in receipts if r["action"] == "post_comments")
+        assert username_receipt["started_at"] >= profile_receipt["ended_at"]
+        assert comments_receipt["params"] == {"window": "recent"}
 
         ordered = [
             json.loads(row["payload_json"]) for row in orch.case_db.receipts()
@@ -60,11 +67,16 @@ def test_wave_runner_dag_idempotency_and_receipts(tmp_path):
         for prev, cur in zip(ordered, ordered[1:]):
             assert cur["prev_hash"] == prev["hash"]
 
-        artifact = whois_receipt["artifacts"][0]
+        artifact = profile_receipt["artifacts"][0]
         blob = orch.blobs.get(artifact["sha256"])
-        assert b"petrov-factory.by" in blob
+        assert b"xx2232sj" in blob
         assert sha256_hex(blob) == artifact["sha256"]
         assert artifact["size"] == len(blob)
+
+        # Планы SOTA архивируются, чтобы verify мог сверить plan_hash.
+        archived = orch.case_db.get_plan(plan_hash)
+        assert archived is not None
+        assert archived["plan"] == plan
 
         before = orch.case_db.receipt_count()
         again = orch.runner.run_wave("W_01", plan, plan_hash)
@@ -111,3 +123,15 @@ def test_verify_detects_blob_and_receipt_tampering(tmp_path):
     assert any(
         "hash" in error or "signature" in error for error in result["errors"]
     )
+
+    # Порча архивированного плана тоже ловится verify.
+    conn = sqlite3.connect(case_dir / "case.sqlite3")
+    conn.execute(
+        "UPDATE plans SET plan_json = replace(plan_json, '\"next_actions\"',"
+        " '\"next_actions_evil\"') WHERE rowid=1"
+    )
+    conn.commit()
+    conn.close()
+    result = verify_case(case_dir)
+    assert result["ok"] is False
+    assert any("plan" in error for error in result["errors"])

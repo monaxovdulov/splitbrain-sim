@@ -1,12 +1,64 @@
 {
-  "SIM-001": {
-    "task_type": "entity_resolution",
-    "provider": "fake",
-    "max_waves": 3,
-    "available_checks": [
-      "whois_history(domain_id)",
-      "activity_heatmap_compare(handle_a, handle_b)",
-      "username_cross_platform(handle_id)"
+  "task_types": {
+    "entity_resolution": {
+      "provider": "fake",
+      "max_waves": 4,
+      "allowed_node_types": [
+        "person",
+        "handle",
+        "domain",
+        "email",
+        "interest_tag"
+      ],
+      "available_checks": [
+        "whois_history(domain_id)",
+        "activity_heatmap_compare(handle_a, handle_b)",
+        "username_cross_platform(handle_id)",
+        "profile_snapshot(handle_id)",
+        "social_edges(handle_id)",
+        "post_comments(handle_id)",
+        "social_neighborhood_expand(handle_id)",
+        "mutual_follow_check(handle_a, handle_b)"
+      ],
+      "feature_catalog": [
+        "degree",
+        "category_tags",
+        "score_histogram",
+        "mutual_follow_count",
+        "co_follow_jaccard",
+        "comment_interaction_count"
+      ],
+      "action_params": {
+        "social_edges": {
+          "edge_types": ["following", "followers"]
+        },
+        "post_comments": {
+          "window": ["recent", "all"]
+        },
+        "social_neighborhood_expand": {
+          "hops": [1, 2],
+          "edge_types": ["following", "followers"],
+          "max_nodes": [10, 25, 50, 100]
+        }
+      }
+    }
+  },
+  "tasks": {
+    "SIM-001": {
+      "task_type": "entity_resolution",
+      "scenario": "wallet-in-chisinau-metro"
+    }
+  },
+  "intake_rules": {
+    "entity_resolution": [
+      "почт",
+      "email",
+      "тредс",
+      "threads",
+      "кошел",
+      "аккаунт",
+      "профиль",
+      "вернуть"
     ]
   }
 }

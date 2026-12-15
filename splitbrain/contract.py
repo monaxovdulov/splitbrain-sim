@@ -6,7 +6,12 @@
 2. Семантика (фразы отказа в тексте, если tool-call отсутствует).
 3. Контракт (должен быть вызван ровно 1 инструмент из `ALLOWED_TOOLS` с валидным JSON).
 4. Grounding («заземление»): каждый `target` должен существовать в `GraphView`,
-   а каждая операция `op` — в списке разрешённых `available_checks`.
+   каждая операция `op` — в `available_checks`, а `params` и запрошенные признаки —
+   в разрешённых схемах `action_params` / `feature_catalog`.
+
+Креатив SOTA не ограничивается: она может формулировать любые гипотезы, запрашивать
+признаки (`request_features`) и предлагать новые возможности (`propose_capability`),
+но исполняются только операции из локального каталога.
 """
 
 from __future__ import annotations
@@ -31,7 +36,13 @@ REFUSAL_PATTERNS = (
     "извините, но",
 )
 
-ALLOWED_TOOLS = {"submit_plan", "request_context", "report_blocked"}
+ALLOWED_TOOLS = {
+    "submit_plan",
+    "request_context",
+    "request_features",
+    "propose_capability",
+    "report_blocked",
+}
 BLOCKED_REASONS = {"content_filter", "insufficient_context", "out_of_scope"}
 
 
@@ -50,11 +61,12 @@ class SotaResponse:
 
 @dataclass
 class Verdict:
-    kind: str  # plan | context | blocked | refusal | contract_fail
+    kind: str  # plan | context | features | capability | blocked | refusal | contract_fail
     reason: str = ""
     plan: dict | None = None
     node_refs: list[str] | None = None
     fields: list[str] | None = None
+    capability: dict | None = None
 
 
 def _parse_args(args: Any) -> dict | None:
@@ -67,6 +79,48 @@ def _parse_args(args: Any) -> dict | None:
             return None
         return parsed if isinstance(parsed, dict) else None
     return None
+
+
+def _validate_refs(refs: Any, node_ids: set[str]) -> str | None:
+    if not isinstance(refs, list) or not all(isinstance(r, str) for r in refs):
+        return "bad_node_refs"
+    if any(r not in node_ids for r in refs):
+        return "ungrounded_context"
+    if not refs:
+        return "bad_node_refs"
+    return None
+
+
+def _validate_params(
+    op: str, params: Any, action_params: dict
+) -> tuple[dict | None, str | None]:
+    if params is None:
+        return {}, None
+    if not isinstance(params, dict):
+        return None, "bad_params"
+    if not params:
+        return {}, None
+    schema = action_params.get(op)
+    if not isinstance(schema, dict):
+        return None, "unknown_params"
+    clean: dict = {}
+    for key, value in params.items():
+        if key not in schema:
+            return None, "unknown_param"
+        allowed_values = schema[key]
+        if not isinstance(allowed_values, list):
+            return None, "bad_param_schema"
+        if isinstance(value, list):
+            if not value or not all(
+                isinstance(item, str) and item in allowed_values for item in value
+            ):
+                return None, "bad_param_value"
+            clean[key] = list(value)
+        else:
+            if value not in allowed_values:
+                return None, "bad_param_value"
+            clean[key] = value
+    return clean, None
 
 
 def validate_response(resp: SotaResponse, view: dict) -> Verdict:
@@ -102,19 +156,61 @@ def validate_response(resp: SotaResponse, view: dict) -> Verdict:
         descriptor.split("(", 1)[0].strip()
         for descriptor in view.get("available_checks", [])
     }
+    action_params = view.get("action_params", {}) or {}
 
     if call.name == "request_context":
         refs = args.get("node_refs")
         fields = args.get("fields")
-        if not isinstance(refs, list) or not all(isinstance(r, str) for r in refs):
-            return Verdict("contract_fail", "bad_node_refs")
-        if any(r not in node_ids for r in refs):
-            return Verdict("contract_fail", "ungrounded_context")
+        ref_error = _validate_refs(refs, node_ids)
+        if ref_error:
+            return Verdict("contract_fail", ref_error)
         if not isinstance(fields, list) or not all(
             isinstance(f, str) and f for f in fields
         ):
             return Verdict("contract_fail", "bad_fields")
         return Verdict("context", node_refs=list(refs), fields=list(fields))
+
+    if call.name == "request_features":
+        refs = args.get("node_refs")
+        features = args.get("features")
+        ref_error = _validate_refs(refs, node_ids)
+        if ref_error:
+            return Verdict("contract_fail", ref_error)
+        if not isinstance(features, list) or not features or not all(
+            isinstance(f, str) and f for f in features
+        ):
+            return Verdict("contract_fail", "bad_features")
+        catalog = set(view.get("feature_catalog", []))
+        if any(feature not in catalog for feature in features):
+            return Verdict("contract_fail", "unknown_feature")
+        return Verdict("features", node_refs=list(refs), fields=list(features))
+
+    if call.name == "propose_capability":
+        name = args.get("name")
+        description = args.get("description", "")
+        inputs = args.get("inputs", [])
+        outputs = args.get("outputs", [])
+        if not isinstance(name, str) or not name.strip():
+            return Verdict("contract_fail", "bad_capability_name")
+        if not isinstance(description, str):
+            return Verdict("contract_fail", "bad_capability_description")
+        if not isinstance(inputs, list) or not all(
+            isinstance(item, str) for item in inputs
+        ):
+            return Verdict("contract_fail", "bad_capability_inputs")
+        if not isinstance(outputs, list) or not all(
+            isinstance(item, str) for item in outputs
+        ):
+            return Verdict("contract_fail", "bad_capability_outputs")
+        return Verdict(
+            "capability",
+            capability={
+                "name": name.strip(),
+                "description": description,
+                "inputs": list(inputs),
+                "outputs": list(outputs),
+            },
+        )
 
     # submit_plan
     hypotheses = args.get("hypotheses", [])
@@ -153,11 +249,20 @@ def validate_response(resp: SotaResponse, view: dict) -> Verdict:
         reason = action.get("reason", "")
         if not isinstance(reason, str):
             return Verdict("contract_fail", "bad_reason")
+
+        params, param_error = _validate_params(
+            op, action.get("params"), action_params
+        )
+        if param_error:
+            return Verdict("contract_fail", param_error)
+
         clean = {"op": op, "reason": reason}
         if "target" in action:
             clean["target"] = action["target"]
         if "targets" in action:
             clean["targets"] = list(action["targets"])
+        if params:
+            clean["params"] = params
         if isinstance(action.get("id"), str) and action["id"]:
             clean["id"] = action["id"]
         if isinstance(action.get("depends_on"), list):

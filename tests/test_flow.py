@@ -100,9 +100,9 @@ def test_request_context_whitelist_blocks_raw_values(tmp_path):
             assert response["fields"] == ["degree"]
             assert response["denied_fields"] == ["real_value"]
             dumped = json.dumps(response, ensure_ascii=False)
-            assert "Иван" not in dumped
-            assert "petrov_92" not in dumped
-            assert "petrov-factory.by" not in dumped
+            assert "Луминица" not in dumped
+            assert "Брынза" not in dumped
+            assert "xx2232sj" not in dumped
             for node_data in response["nodes"].values():
                 assert set(node_data) == {"degree"}
     finally:
@@ -130,14 +130,18 @@ def test_graph_view_contains_no_real_values(tmp_path):
             view = orch._build_view(spec, tier)
             dumped = json.dumps(view, ensure_ascii=False)
             for secret in (
-                "Иван Петров",
-                "petrov_92",
-                "petrov92_dev",
-                "petrov-factory.by",
+                "Луминица Брынза",
+                "Аурелия Брынза",
+                "xx2232sj",
+                "Бельцы",
+                "Кишинёв",
+                "04.04.1994",
+                "zina_mamaliga",
             ):
                 assert secret not in dumped
             relations = {edge["relation"] for edge in view["edges"]}
-            assert "lexical_similarity" in relations
+            assert "family_claim" in relations
+            assert "surname_variant_similarity" in relations
             if tier == 3:
                 assert all(set(node["attrs"]) == {"degree"} for node in view["nodes"])
     finally:

@@ -83,6 +83,7 @@ class CaseDB:
                     plan_hash       TEXT NOT NULL,
                     action          TEXT NOT NULL,
                     targets_json    TEXT NOT NULL,
+                    params_json     TEXT NOT NULL DEFAULT '{}',
                     depends_on_json TEXT NOT NULL,
                     status          TEXT NOT NULL,
                     attempts        INTEGER NOT NULL DEFAULT 0,
@@ -90,6 +91,20 @@ class CaseDB:
                     error           TEXT,
                     created_at      TEXT NOT NULL,
                     updated_at      TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS plans (
+                    plan_hash  TEXT PRIMARY KEY,
+                    wave_id    TEXT NOT NULL,
+                    plan_json  TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS capability_requests (
+                    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                    task_class   TEXT NOT NULL,
+                    provider     TEXT NOT NULL,
+                    name         TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    created_at   TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS routing (
                     task_class TEXT NOT NULL,
@@ -120,6 +135,14 @@ class CaseDB:
                 );
                 """
             )
+            columns = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(jobs)").fetchall()
+            }
+            if "params_json" not in columns:
+                self._conn.execute(
+                    "ALTER TABLE jobs ADD COLUMN params_json TEXT NOT NULL DEFAULT '{}'"
+                )
 
     # -- seeding / events -------------------------------------------------
 
@@ -161,6 +184,21 @@ class CaseDB:
                 "INSERT INTO events(kind, payload_json, created_at) VALUES(?,?,?)",
                 (kind, canonical_json(payload).decode("utf-8"), utc_now()),
             )
+
+    def events(self) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT seq, kind, payload_json, created_at FROM events ORDER BY seq"
+            ).fetchall()
+        return [
+            {
+                "seq": row["seq"],
+                "kind": row["kind"],
+                "payload": json.loads(row["payload_json"]),
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
 
     # -- facts / edges ----------------------------------------------------
 
@@ -240,6 +278,7 @@ class CaseDB:
         targets: list[dict],
         depends_on: list[str],
         idempotency_key: str,
+        params: dict | None = None,
     ) -> tuple[str, bool]:
         with self._lock, self._conn:
             row = self._conn.execute(
@@ -251,8 +290,9 @@ class CaseDB:
             now = utc_now()
             self._conn.execute(
                 "INSERT INTO jobs(job_id, case_id, wave_id, plan_hash, action,"
-                " targets_json, depends_on_json, status, attempts, idempotency_key,"
-                " created_at, updated_at) VALUES(?,?,?,?,?,?,?,'queued',0,?,?,?)",
+                " targets_json, params_json, depends_on_json, status, attempts,"
+                " idempotency_key, created_at, updated_at)"
+                " VALUES(?,?,?,?,?,?,?,?,'queued',0,?,?,?)",
                 (
                     job_id,
                     case_id,
@@ -260,6 +300,7 @@ class CaseDB:
                     plan_hash,
                     action,
                     canonical_json(targets).decode("utf-8"),
+                    canonical_json(params or {}).decode("utf-8"),
                     canonical_json(depends_on).decode("utf-8"),
                     idempotency_key,
                     now,
@@ -278,6 +319,7 @@ class CaseDB:
         for row in rows:
             item = dict(row)
             item["targets"] = json.loads(item.pop("targets_json"))
+            item["params"] = json.loads(item.pop("params_json", "{}") or "{}")
             item["depends_on"] = json.loads(item.pop("depends_on_json"))
             jobs.append(item)
         return jobs
@@ -404,7 +446,7 @@ class CaseDB:
     def completed_actions(self, case_id: str) -> list[dict]:
         with self._lock:
             rows = self._conn.execute(
-                "SELECT action, targets_json FROM jobs"
+                "SELECT action, targets_json, params_json FROM jobs"
                 " WHERE case_id=? AND status='done' ORDER BY created_at, job_id",
                 (case_id,),
             ).fetchall()
@@ -415,9 +457,62 @@ class CaseDB:
                 {
                     "op": row["action"],
                     "commitments": [t["commitment"] for t in targets],
+                    "params": json.loads(row["params_json"] or "{}"),
                 }
             )
         return out
+
+    # -- plans / capability requests -------------------------------------
+
+    def record_plan(self, plan_hash: str, wave_id: str, plan: dict) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO plans(plan_hash, wave_id, plan_json, created_at)"
+                " VALUES(?,?,?,?)",
+                (
+                    plan_hash,
+                    wave_id,
+                    canonical_json(plan).decode("utf-8"),
+                    utc_now(),
+                ),
+            )
+
+    def get_plan(self, plan_hash: str) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT plan_hash, wave_id, plan_json FROM plans WHERE plan_hash=?",
+                (plan_hash,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "plan_hash": row["plan_hash"],
+            "wave_id": row["wave_id"],
+            "plan": json.loads(row["plan_json"]),
+        }
+
+    def record_capability_request(
+        self, task_class: str, provider: str, capability: dict
+    ) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO capability_requests(task_class, provider, name,"
+                " payload_json, created_at) VALUES(?,?,?,?,?)",
+                (
+                    task_class,
+                    provider,
+                    capability.get("name", "unnamed"),
+                    canonical_json(capability).decode("utf-8"),
+                    utc_now(),
+                ),
+            )
+
+    def capability_requests(self) -> list[dict]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM capability_requests ORDER BY id"
+            ).fetchall()
+        return [dict(row) for row in rows]
 
     # -- routing / telemetry ---------------------------------------------
 
