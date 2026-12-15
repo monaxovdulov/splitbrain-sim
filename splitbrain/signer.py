@@ -1,3 +1,10 @@
+"""Подписант квитанций (Signer) на базе HMAC-SHA256.
+
+Использует отдельный секретный ключ `signing.key` (не связанный с ключом Vault).
+В продакшене этот компонент выносят в отдельный процесс, чтобы LLM-код не мог
+прочитать ключ и подделать квитанцию о проверке.
+"""
+
 from __future__ import annotations
 
 import hmac as _hmac
@@ -8,7 +15,7 @@ from .util import load_or_create_key
 
 
 class Signer:
-    """HMAC signer for receipts. Kept separate from the Vault secret."""
+    """HMAC-подписант квитанций. Хранит ключ отдельно от секрета Vault."""
 
     def __init__(self, key: bytes) -> None:
         self._key = key

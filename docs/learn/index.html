@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>splitbrain-sim — интерактивный гид</title>
+  <link rel="stylesheet" href="./assets/style.css">
+  <script src="./assets/nav.js" defer></script>
+</head>
+<body>
+  <header id="site-nav" class="topbar" data-base="." data-current="index"></header>
+
+  <main>
+    <p class="eyebrow">Интерактивный курс по архитектуре проекта</p>
+    <h1>Понять <code>splitbrain-sim</code> через Python и ИИ-агентов</h1>
+    <p class="lead">
+      Вы уже знаете Python, вайбкод и LLM-агентов. Эти 4 коротких урока (по 3–5 минут каждый)
+      разбирают «незнакомые» области вокруг проекта — криптографию, приватность, отказы и DAG-квитанции —
+      без лишней теории и с интерактивными тренажёрами прямо в браузере.
+    </p>
+
+    <div class="callout python">
+      <span class="callout-title">Цель (Mission)</span>
+      Уметь спокойно читать любой файл в <code>splitbrain/</code>, понимать, <em>зачем</em> там
+      <code>HMAC</code>, <code>epoch</code>, <code>SQLite WAL</code>, <code>DAG</code> и <code>prev_hash</code>,
+      и переносить эти паттерны в свои агентные проекты.
+    </div>
+
+    <h2>Четыре коротких урока</h2>
+    <div class="card-grid">
+      <a class="card" href="./lessons/0001-vault-and-crypto.html">
+        <div class="card-meta"><span>УРОК 01 · ~4 МИН</span><span>vault.py · canonical.py</span></div>
+        <h3>Сейф, SHA-256 и HMAC без магии</h3>
+        <p>Чем <code>commitment</code> отличается от <code>token</code>, зачем нужен <code>canonical JSON</code> и как работает ротация эпох.</p>
+      </a>
+
+      <a class="card" href="./lessons/0002-privacy-and-tokens.html">
+        <div class="card-meta"><span>УРОК 02 · ~4 МИН</span><span>graph.py · vault.py</span></div>
+        <h3>Приватность графа и «двойные агенты»</h3>
+        <p>Почему <code>P_01</code> течёт, что такое квазиидентификаторы, как работает Левенштейн + транслит и зачем нужны <code>canary</code>.</p>
+      </a>
+
+      <a class="card" href="./lessons/0003-refusal-ladder.html">
+        <div class="card-meta"><span>УРОК 03 · ~4 МИН</span><span>contract.py · orchestrator.py</span></div>
+        <h3>Контракт агента и лестница L0 → L4</h3>
+        <p>Почему отказ ловит обёртка, что такое <code>grounding</code> и как оркестратор сам сжимает граф и запоминает рабочий уровень.</p>
+      </a>
+
+      <a class="card" href="./lessons/0004-dag-and-receipts.html">
+        <div class="card-meta"><span>УРОК 04 · ~5 МИН</span><span>runner.py · verify.py</span></div>
+        <h3>DAG-волны, SQLite WAL и цепочка пруфов</h3>
+        <p>Как <code>idempotency_key</code>, <code>BlobStore</code>, <code>nonce</code> и <code>prev_hash</code> делают действия агента проверяемыми.</p>
+      </a>
+    </div>
+
+    <h2>Быстрая шпаргалка на каждый день</h2>
+    <p>
+      Уроки вы пройдёте один раз, а к справочнику удобно возвращаться (его можно даже распечатать на 2 листа A4).
+    </p>
+    <p>
+      <a href="./reference/cheatsheet.html"><strong>→ Открыть шпаргалку и словарь терминов (cheatsheet.html)</strong></a>
+    </p>
+
+    <h2>Как учить, чтобы не забыть через неделю</h2>
+    <ul>
+      <li><strong>По одному уроку за раз.</strong> Рабочая память короткая — лучше 4 подхода по 5 минут, чем один марафон.</li>
+      <li><strong>Сначала покрутите лабораторию, потом квиз.</strong> Попытка вспомнить ответ своими силами (<em>retrieval practice</em>) закрепляет знание намного сильнее простого чтения.</li>
+      <li><strong>Сверяйтесь с реальным запуском.</strong> В терминале выполните <code>uv run splitbrain demo --human</code> и сопоставьте вывод с уроками.</li>
+    </ul>
+
+    <div class="ask-agent">
+      <strong>Не стесняйтесь спрашивать агента:</strong> если какой-то шаг в коде или термине всё ещё кажется туманным,
+      просто спросите в чате — например: «разбери строки 73–96 в <code>vault.py</code> на примере» или «покажи, что сломается без <code>nonce</code>».
+    </div>
+  </main>
+</body>
+</html>

@@ -1,3 +1,9 @@
+"""Симулятор «реального мира» (`SimWorld`) и локальных OSINT-проверок.
+
+Заменяет сетевые походы в WHOIS/Telegram/GitHub локальным эталоном из `data/world.json`,
+чтобы весь цикл Split-Brain был на 100% воспроизводимым офлайн и безопасным для тестов.
+"""
+
 from __future__ import annotations
 
 import json

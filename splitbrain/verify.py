@@ -1,3 +1,15 @@
+"""Аудитор целостности кейса (`verify_case`).
+
+Проверяет все квитанции по 7 независимым инвариантам:
+1. Канонический `hash` совпадает с содержимым квитанции и записью в БД.
+2. HMAC-подпись (`sig`) валидна по ключу `Signer`.
+3. Цепочка `prev_hash` не разорвана от самой первой квитанции (`GENESIS_PREV`).
+4. Каждый `nonce` использован ровно один раз (защита от replay-атак / повторов).
+5. Каждый сырой артефакт в `blobs/` существует и совпадает по SHA-256 и размеру.
+6. `facts_hash` совпадает с фактами и рёбрами, записанными в `case.sqlite3`.
+7. Все цели (`token` + `commitment`) открываются в Vault и совпадают с `args_hash`.
+"""
+
 from __future__ import annotations
 
 import json
@@ -12,7 +24,7 @@ from .vault import Vault
 
 
 def verify_case(case_dir: Path | str) -> dict:
-    """Verify receipt chain, signatures, blobs, facts hashes and openings."""
+    """Проверяет хеш-цепочку квитанций, подписи, блобы, facts_hash и маппинг в Vault."""
     case_dir = Path(case_dir)
     errors: list[str] = []
     try:

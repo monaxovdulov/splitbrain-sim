@@ -1,3 +1,10 @@
+"""Интерфейс внешней сильной модели (`SotaClient`) и локальная заглушка `FakeSota`.
+
+`FakeSota` имитирует поведение реальной SOTA-модели с фильтрами безопасности:
+на заданных уровнях (по умолчанию L1) она возвращает `content_filter`, а на L2+
+успешно вызывает `submit_plan`. Реальный API-клиент подключается через `SotaClient`.
+"""
+
 from __future__ import annotations
 
 from typing import Any, Protocol
@@ -7,6 +14,7 @@ from .planner import deterministic_plan
 
 
 class SotaClient(Protocol):
+    """Протокол клиента SOTA: принимает `TaskSpec` + обезличенный `GraphView`."""
     provider: str
 
     def call(
@@ -18,7 +26,7 @@ class SotaClient(Protocol):
 
 
 class FakeSota:
-    """Deterministic stand-in: refuses at configured tiers, plans at the rest."""
+    """Детерминированная заглушка SOTA: отказывает на `refuse_tiers`, планирует на остальных."""
 
     provider = "fake"
 

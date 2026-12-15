@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Шпаргалка — splitbrain-sim</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/nav.js" defer></script>
+</head>
+<body>
+  <header id="site-nav" class="topbar" data-base=".." data-current="cheatsheet"></header>
+
+  <main class="wide">
+    <p class="eyebrow">Справочник · готов к печати (Ctrl+P)</p>
+    <h1>Шпаргалка по терминам <code>splitbrain-sim</code></h1>
+    <p class="lead">
+      Сжатая выжимка всех «не-питоновских» концепций проекта: оригинальный термин → смысл простыми словами → аналогия из Python/ИИ → файл в коде.
+    </p>
+
+    <p class="no-print">
+      <button type="button" class="btn" onclick="window.print()">Распечатать / сохранить в PDF</button>
+    </p>
+
+    <h2>1. Криптография и целостность (Урок 1 и 4)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Термин</th>
+          <th>Простыми словами</th>
+          <th>Аналогия из Python / Git</th>
+          <th>Файл</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>SHA-256</code></td>
+          <td>Криптоотпечаток байтов (64 hex-символа). Изменил 1 бит — отпечаток полностью другой.</td>
+          <td><code>hashlib.sha256(b"...").hexdigest()</code></td>
+          <td><code>canonical.py</code></td>
+        </tr>
+        <tr>
+          <td><code>HMAC</code></td>
+          <td>Хеш, замешанный с секретным ключом. Нельзя подделать или подобрать без ключа.</td>
+          <td>Хеш с секретным паролем: <code>hmac.new(key, msg, sha256)</code></td>
+          <td><code>vault.py</code>, <code>signer.py</code></td>
+        </tr>
+        <tr>
+          <td><code>Canonical JSON</code></td>
+          <td>Строгая сериализация (RFC 8785): сортировка ключей, без пробелов — одинаковые байты всегда.</td>
+          <td><code>json.dumps(obj, sort_keys=True, separators=(",", ":"))</code></td>
+          <td><code>canonical.py</code></td>
+        </tr>
+        <tr>
+          <td><code>Commitment</code></td>
+          <td>Постоянный «запечатанный» ID сущности: <code>HMAC(vault.key, [kind, value])</code>.</td>
+          <td>Постоянный <code>user_id</code> в логах, но без раскрытия имени</td>
+          <td><code>vault.py</code></td>
+        </tr>
+        <tr>
+          <td><code>Nonce</code></td>
+          <td>Одноразовая случайная строка в квитанции; не даёт проиграть старую запись повторно.</td>
+          <td><code>uuid4()</code> с проверкой <code>if nonce in seen</code></td>
+          <td><code>runner.py</code>, <code>verify.py</code></td>
+        </tr>
+        <tr>
+          <td><code>prev_hash</code></td>
+          <td>Ссылка каждой квитанции на хеш предыдущей (от <code>GENESIS_PREV</code> из 64 нулей).</td>
+          <td>Цепочка <code>parent commit</code> в Git</td>
+          <td><code>journal.py</code>, <code>receipts.py</code></td>
+        </tr>
+        <tr>
+          <td><code>BlobStore</code></td>
+          <td><em>Content-addressed</em> хранилище: путь к файлу = <code>blobs/&lt;sha[:2]&gt;/&lt;sha&gt;</code>.</td>
+          <td><code>dict[sha256(bytes), bytes]</code> на диске</td>
+          <td><code>blobs.py</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Приватность, токены и обфускация (Урок 2)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Термин</th>
+          <th>Простыми словами</th>
+          <th>Аналогия из Python / ИИ</th>
+          <th>Файл</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>Vault</code></td>
+          <td>Локальный сейф в SQLite: реальные строки живут только здесь и не уходят в SOTA.</td>
+          <td>Локальный менеджер секретов для сущностей графа</td>
+          <td><code>vault.py</code></td>
+        </tr>
+        <tr>
+          <td><code>token</code> и <code>epoch</code></td>
+          <td>Случайный 10-символьный ID на текущую эпоху. <code>rotate_epoch()</code> меняет токены, не ломая квитанции.</td>
+          <td>Временный <code>session_token</code>, отделённый от <code>user_id</code></td>
+          <td><code>vault.py</code></td>
+        </tr>
+        <tr>
+          <td>Энтропия / <code>side-channel</code></td>
+          <td>Счётчики <code>P_01, P_02</code> сливают порядок и число узлов. Лечится случайностью и перемешиванием.</td>
+          <td><code>secrets.token_hex(5)</code> + <code>shuffle()</code></td>
+          <td><code>vault.py</code>, <code>graph.py</code></td>
+        </tr>
+        <tr>
+          <td>Квазиидентификатор</td>
+          <td>Косвенные детали («директор + город + событие»), вместе раскрывающие человека без имени.</td>
+          <td>Составной уникальный ключ без поля <code>name</code></td>
+          <td><code>graph.py</code></td>
+        </tr>
+        <tr>
+          <td><code>Canary</code></td>
+          <td>Подсадной узел с валидным токеном; его появление в плане сигнализирует об утечке.</td>
+          <td>Ловушка (honeypot) в тестах безопасности</td>
+          <td><code>docs/02-vault.md</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Агентный контракт, отказы и OSINT (Урок 2 и 3)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Термин</th>
+          <th>Простыми словами</th>
+          <th>Аналогия из Python / ИИ</th>
+          <th>Файл</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>TaskSpec</code></td>
+          <td>Нейтральный конфиг задачи из <code>taxonomy.json</code> вместо опасного текстового промпта.</td>
+          <td><code>@dataclass</code> конфиг по ключу <code>task_id</code></td>
+          <td><code>orchestrator.py</code></td>
+        </tr>
+        <tr>
+          <td><code>Grounding</code></td>
+          <td>Проверка, что все <code>target</code> есть в <code>GraphView</code>, а операции — в <code>available_checks</code>.</td>
+          <td><code>assert target in valid_nodes</code></td>
+          <td><code>contract.py</code></td>
+        </tr>
+        <tr>
+          <td><code>Soft refusal</code></td>
+          <td>Формально вежливый ответ без вызова инструмента или без ссылок на узлы графа.</td>
+          <td>Отписка вместо валидного tool-call</td>
+          <td><code>contract.py</code></td>
+        </tr>
+        <tr>
+          <td>Лестница <code>L0–L4</code></td>
+          <td>Автосжатие графа при отказе: L1 (всё) → L2 (теги) → L3 (числа) → L4 (локальный код).</td>
+          <td>Цепочка fallback-уровней + кеш в таблице <code>routing</code></td>
+          <td><code>orchestrator.py</code></td>
+        </tr>
+        <tr>
+          <td><code>Levenshtein</code></td>
+          <td>Число правок букв между строками (+ транслит) для расчёта <code>lexical_similarity</code>.</td>
+          <td>Числовая похожесть <code>petrov_92</code> и <code>Иван Петров</code></td>
+          <td><code>graph.py</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Базы, очереди и параллелизм (Урок 4)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Термин</th>
+          <th>Простыми словами</th>
+          <th>Аналогия из Python / Backend</th>
+          <th>Файл</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>SQLite WAL</code></td>
+          <td><em>Write-Ahead Logging</em>: записи идут в лог-файл <code>-wal</code>, потоки не блокируют друг друга.</td>
+          <td>Неблокирующее чтение при параллельной дозаписи</td>
+          <td><code>journal.py</code></td>
+        </tr>
+        <tr>
+          <td><code>Append-only</code></td>
+          <td>Только <code>INSERT</code>, без перезаписи истории — факты и квитанции накапливаются по <code>seq</code>.</td>
+          <td>Лог-файл или <code>list.append()</code></td>
+          <td><code>journal.py</code></td>
+        </tr>
+        <tr>
+          <td><code>DAG</code> и волна</td>
+          <td>Граф задач с <code>depends_on</code> без циклов; ждём завершения всех задач волны (барьер).</td>
+          <td><code>ThreadPoolExecutor</code> + топологический порядок</td>
+          <td><code>runner.py</code></td>
+        </tr>
+        <tr>
+          <td><code>idempotency_key</code></td>
+          <td>Хеш от <code>[case, wave, action, targets]</code>: повтор волны не дублирует проверку.</td>
+          <td>Дедупликация через <code>UNIQUE</code>-индекс / <code>set</code></td>
+          <td><code>runner.py</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Три быстрые памятки</h2>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-meta"><span>КОНТРАКТ SOTA</span><span>contract.py</span></div>
+        <h3>Ровно 1 из 3 tool-calls</h3>
+        <p>1) <code>submit_plan</code> — гипотезы и действия.<br>2) <code>request_context</code> — только whitelist-поля.<br>3) <code>report_blocked</code> — явная причина.<br>Всё остальное = отказ.</p>
+      </div>
+      <div class="card">
+        <div class="card-meta"><span>ЛЕСТНИЦА</span><span>orchestrator.py</span></div>
+        <h3>Уровни L0 → L4</h3>
+        <p><strong>L0:</strong> сырьё (только локально).<br><strong>L1:</strong> токены + точные фичи.<br><strong>L2:</strong> теги + корзины low/med/high.<br><strong>L3:</strong> только <code>degree</code> и числа.<br><strong>L4:</strong> локальный <code>planner.py</code>.</p>
+      </div>
+      <div class="card">
+        <div class="card-meta"><span>АУДИТ</span><span>verify.py</span></div>
+        <h3>7 проверок квитанции</h3>
+        <p>1) канонический <code>hash</code> · 2) HMAC <code>sig</code> · 3) цепочка <code>prev_hash</code> · 4) уникальный <code>nonce</code> · 5) файлы и <code>sha256</code> блобов · 6) <code>facts_hash</code> · 7) раскрытие целей в <code>Vault</code> и <code>args_hash</code>.</p>
+      </div>
+    </div>
+
+    <div class="lesson-footer no-print">
+      <a href="../index.html">← На главную курса</a>
+      <a href="../lessons/0001-vault-and-crypto.html">Начать с Урока 1 →</a>
+    </div>
+  </main>
+</body>
+</html>

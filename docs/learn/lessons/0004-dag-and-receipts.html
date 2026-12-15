@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Урок 4: DAG-волны, WAL и цепочка пруфов — splitbrain-sim</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/nav.js" defer></script>
+  <script src="../assets/crypto-demo.js" defer></script>
+  <script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+  <header id="site-nav" class="topbar" data-base=".." data-current="0004"></header>
+
+  <main>
+    <p class="eyebrow">Урок 04 из 04 · Распределённые системы и доказательства</p>
+    <h1>DAG-волны, SQLite WAL и цепочка квитанций</h1>
+    <p class="lead">
+      ИИ-агент легко может сказать «я проверил домен» и соврать. Здесь разберём, как
+      <code>runner.py</code>, <code>blobs.py</code> и <code>verify.py</code> превращают каждое
+      действие в проверяемый артефакт, который невозможно незаметно подделать.
+    </p>
+
+    <h2>1. Четыре идеи из backend-инженерии (простым языком)</h2>
+    <ul>
+      <li>
+        <strong>DAG (Directed Acyclic Graph) + барьер волны.</strong> План SOTA — это не просто список,
+        а граф с <code>depends_on</code>: задача <code>a2</code> ждёт <code>a1</code>, а независимая
+        <code>a3</code> идёт параллельно в <code>ThreadPoolExecutor</code>. Пока вся волна не завершится
+        (барьер), SOTA повторно не дёргают.
+      </li>
+      <li>
+        <strong><code>idempotency_key</code> (идемпотентность).</strong> Ключ вида
+        <code>sha256([case_id, wave_id, action, targets])</code>. Если запустить ту же волну повторно
+        после сбоя, SQLite увидит уже знакомый ключ и не выполнит проверку второй раз.
+      </li>
+      <li>
+        <strong>SQLite WAL + append-only.</strong> Режим <em>Write-Ahead Logging</em> позволяет
+        параллельным потокам не мешать друг другу, а таблицы <code>facts</code>, <code>edges</code> и
+        <code>receipts</code> только дописываются — старая история не стирается.
+      </li>
+      <li>
+        <strong>BlobStore + квитанция (<code>receipt</code>) + <code>prev_hash</code>.</strong>
+        Сырой ответ кладётся по пути <code>blobs/&lt;sha[:2]&gt;/&lt;sha&gt;</code>. Раннер подписывает
+        квитанцию отдельным ключом <code>signing.key</code>, добавляет одноразовый <code>nonce</code>
+        и ссылку <code>prev_hash</code> на предыдущую квитанцию — ровно как цепочка коммитов в Git.
+      </li>
+    </ul>
+
+    <div class="callout python">
+      <span class="callout-title">Аналогия из Git</span>
+      <strong><code>BlobStore</code></strong> = папка <code>.git/objects</code> (файлы названы по хешу).<br>
+      <strong><code>receipt</code> с <code>prev_hash</code></strong> = коммит в Git: подменили один старый коммит — изменился его хеш, и все следующие коммиты перестали с ним стыковаться.
+    </div>
+
+    <div class="lab">
+      <div class="lab-header">
+        <strong>Лаборатория: сломайте цепочку и проверьте <code>verify_case</code></strong>
+        <span class="lab-badge">симулятор аудита</span>
+      </div>
+      <p style="font-size:0.92rem;color:var(--ink-muted)">
+        Перед вами 3 подписанные квитанции волны <code>W_01</code>. Попробуйте незаметно подменить
+        файл в <code>blobs/</code> или поправить <code>exit_code</code> в первой квитанции — посмотрите,
+        как <code>verify_case</code> мгновенно поймает подделку.
+      </p>
+      <div class="controls">
+        <button type="button" class="btn" id="btn-tamper-blob">Подменить 1 байт в блобе R_1</button>
+        <button type="button" class="btn" id="btn-tamper-rec">Подменить exit_code в R_1</button>
+        <button type="button" class="btn" id="btn-tamper-nonce">Повторить nonce в R_3</button>
+        <button type="button" class="btn primary" id="btn-reset">Восстановить целостность</button>
+      </div>
+      <div id="verify-banner" style="margin-bottom:0.8rem"></div>
+      <div class="chain-cards" id="chain-cards"></div>
+      <div id="verify-errors" style="font-family:var(--font-mono);font-size:0.84rem;color:var(--bad)"></div>
+    </div>
+
+    <div id="quiz-0004"></div>
+
+    <h2>Первоисточники и код</h2>
+    <ul>
+      <li>Код в репозитории: <code>splitbrain/runner.py</code>, <code>splitbrain/blobs.py</code>, <code>splitbrain/verify.py</code>, <code>tests/test_runner.py</code>.</li>
+      <li>Официальная документация SQLite: <a href="https://www.sqlite.org/wal.html" target="_blank" rel="noopener">Write-Ahead Logging (WAL)</a>.</li>
+      <li>Справочник: <a href="../reference/cheatsheet.html">Шпаргалка по всем терминам</a>.</li>
+    </ul>
+
+    <div class="ask-agent">
+      <strong>Поздравляем, вы прошли все 4 урока!</strong> Теперь запустите в терминале
+      <code>uv run splitbrain demo --human</code> и <code>uv run splitbrain verify --dir demo_case --human</code> —
+      каждая строка вывода станет понятной. Если захочется углубиться в любую деталь (например, перенести подпись на Ed25519), спросите агента в чате!
+    </div>
+
+    <div class="lesson-footer">
+      <a href="./0003-refusal-ladder.html">← Урок 3: Лестница отказов</a>
+      <a href="../reference/cheatsheet.html">Открыть шпаргалку на печать →</a>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const C = window.SplitBrainCrypto;
+      const SIGN_KEY = "demo-signing-key-separate-from-vault";
+      const GENESIS = "0".repeat(64);
+
+      function buildValidState() {
+        const specs = [
+          { id: "R_1", action: "whois_history", blob: '{"registrar":"MinskHost","email":"petrov@petrov-factory.by"}', nonce: "a1b2c3d4e5f6" },
+          { id: "R_2", action: "activity_heatmap_compare", blob: '{"overlap":0.83,"peak_utc":[9,10,18]}', nonce: "112233445566" },
+          { id: "R_3", action: "username_cross_platform", blob: '{"platforms":["telegram","github"]}', nonce: "998877665544" },
+        ];
+        const chain = [];
+        let prev = GENESIS;
+        for (const s of specs) {
+          const blobHash = C.sha256Hex(s.blob);
+          const body = {
+            receipt_id: s.id,
+            action: s.action,
+            exit_code: 0,
+            artifact_sha256: blobHash,
+            nonce: s.nonce,
+            prev_hash: prev,
+          };
+          const h = C.sha256Hex(C.canonicalJson(body));
+          const sig = C.hmacSha256Hex(SIGN_KEY, h);
+          chain.push({ body, storedHash: h, sig, diskBlob: s.blob });
+          prev = h;
+        }
+        return chain;
+      }
+
+      let chain = buildValidState();
+
+      function render() {
+        const errors = [];
+        const seenNonces = new Set();
+        let expectedPrev = GENESIS;
+        const cardsEl = document.getElementById("chain-cards");
+        cardsEl.innerHTML = "";
+
+        chain.forEach((item) => {
+          const itemErrors = [];
+          const recomputed = C.sha256Hex(C.canonicalJson(item.body));
+          if (recomputed !== item.storedHash) itemErrors.push(`${item.body.receipt_id}: payload hash mismatch`);
+          const expectedSig = C.hmacSha256Hex(SIGN_KEY, item.storedHash);
+          if (expectedSig !== item.sig) itemErrors.push(`${item.body.receipt_id}: bad signature`);
+          if (item.body.prev_hash !== expectedPrev) itemErrors.push(`${item.body.receipt_id}: broken prev_hash chain`);
+          if (seenNonces.has(item.body.nonce)) itemErrors.push(`${item.body.receipt_id}: duplicate nonce`);
+          seenNonces.add(item.body.nonce);
+          if (C.sha256Hex(item.diskBlob) !== item.body.artifact_sha256) {
+            itemErrors.push(`${item.body.receipt_id}: blob hash mismatch`);
+          }
+          expectedPrev = recomputed;
+          errors.push(...itemErrors);
+
+          const ok = itemErrors.length === 0;
+          const card = document.createElement("div");
+          card.className = `chain-card ${ok ? "ok" : "bad"}`;
+          card.innerHTML = `
+            <div style="font-weight:700;margin-bottom:0.35rem">${item.body.receipt_id} · ${item.body.action}</div>
+            <div>exit_code: <code>${item.body.exit_code}</code></div>
+            <div>nonce: <code>${item.body.nonce}</code></div>
+            <div>prev_hash: <code>${item.body.prev_hash.slice(0, 12)}…</code></div>
+            <div>hash: <code>${recomputed.slice(0, 12)}…</code></div>
+            <div>blob sha: <code>${C.sha256Hex(item.diskBlob).slice(0, 12)}…</code></div>
+            <div style="margin-top:0.45rem;font-weight:600">${ok ? "✓ Целостность ОК" : "✗ " + itemErrors[0]}</div>
+          `;
+          cardsEl.appendChild(card);
+        });
+
+        const banner = document.getElementById("verify-banner");
+        const errEl = document.getElementById("verify-errors");
+        if (errors.length === 0) {
+          banner.innerHTML = '<span class="status-pill ok">verify_case: OK (ошибок 0)</span> — все 3 квитанции, подписи, nonce и блобы сошлись.';
+          errEl.textContent = "";
+        } else {
+          banner.innerHTML = `<span class="status-pill bad">verify_case: FAIL (ошибок: ${errors.length})</span> — подделка обнаружена!`;
+          errEl.textContent = errors.join("\n");
+        }
+      }
+
+      document.getElementById("btn-tamper-blob").addEventListener("click", () => {
+        chain[0].diskBlob += "!";
+        render();
+      });
+      document.getElementById("btn-tamper-rec").addEventListener("click", () => {
+        chain[0].body.exit_code = 1;
+        render();
+      });
+      document.getElementById("btn-tamper-nonce").addEventListener("click", () => {
+        chain[2].body.nonce = chain[0].body.nonce;
+        render();
+      });
+      document.getElementById("btn-reset").addEventListener("click", () => {
+        chain = buildValidState();
+        render();
+      });
+      render();
+
+      window.renderQuiz("quiz-0004", "0004", [
+        {
+          prompt: "Что гарантирует idempotency_key при повторном запуске той же волны?",
+          options: [
+            "Что уже выполненная задача не запустится повторно",
+            "Что SOTA-модель не откажет на первом уровне L1",
+            "Что реальные имена не попадут в базу SQLite WAL"
+          ],
+          answer: 0,
+          explanation: "Идемпотентный ключ уникален для (case, wave, action, targets): при повторе WaveRunner видит запись в таблице jobs и не создаёт дубль."
+        },
+        {
+          prompt: "Зачем в квитанции одновременно нужны и prev_hash, и одноразовый nonce?",
+          options: [
+            "Оба поля нужны только для сортировки в SQLite",
+            "Чтобы ловить подмену истории и повтор старых записей",
+            "Чтобы шифровать файлы внутри каталога blobs"
+          ],
+          answer: 1,
+          explanation: "prev_hash связывает квитанции в цепочку (защита от правки или удаления истории), а nonce запрещает проиграть одну и ту же запись повторно (replay)."
+        },
+        {
+          prompt: "Почему ключ подписанта signing.key хранят отдельно от vault.key и кода LLM?",
+          options: [
+            "Потому что SQLite не умеет хранить два ключа",
+            "Потому что HMAC работает только с одним файлом",
+            "Чтобы модель не могла сама подделать квитанцию"
+          ],
+          answer: 2,
+          explanation: "Пруф имеет смысл только пока LLM не может подписать выдуманный результат. Поэтому подписью владеет отдельный Signer, а не агент."
+        }
+      ]);
+    });
+  </script>
+</body>
+</html>

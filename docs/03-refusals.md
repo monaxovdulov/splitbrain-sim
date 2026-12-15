@@ -1,134 +1,65 @@
-# 03. Вход задачи и автоматическая обработка отказов
+# 03. Вход задачи и автоматическая лестница отказов
 
-## Откуда берётся вход, если условие звучит опасно
+*Реализация: [`splitbrain/contract.py`](../splitbrain/contract.py), [`splitbrain/orchestrator.py`](../splitbrain/orchestrator.py), [`splitbrain/sota.py`](../splitbrain/sota.py), [`splitbrain/planner.py`](../splitbrain/planner.py).*
 
-Условие задачи **никогда не должно быть промптом для SOTA**. Вход в систему — только
-локальный контур:
+## Почему условие задачи не идёт в SOTA
 
-1. Оператор или симулятор отдаёт задачу локальному оркестратору.
-2. Локальный фронт сводит её к `TaskSpec` из фиксированной локальной таксономии:
-   `task_type`, список сущностей, гипотезы связей, ограничения.
-3. SOTA — чистая функция `plan(TaskSpec, GraphView, available_checks) -> Plan`. Она не
-   хранит состояние и не видит условие.
+Если передать в SOTA сырой текст «пробей, связан ли `petrov_92` с этим гитхабом», мы одновременно сольём ник и спровоцируем фильтр. Поэтому вход всегда локальный:
 
-В симуляторе это вообще не свободный текст: если у задачи есть `task_id` или шаблон,
-маппинг делается **lookup-таблицей по id**, а не LLM. Тогда «опасная» формулировка
-физически не покидает локальный контур.
+1. Оркестратор получает `task_id` (например, `SIM-001`) и смотрит в локальную таблицу [`splitbrain/data/taxonomy.json`](../splitbrain/data/taxonomy.json).
+2. На выходе получается нейтральный **`TaskSpec`** (`task_type: "entity_resolution"`, список `available_checks`, лимит волн).
+3. Если `task_id` неизвестен — он записывается в таблицу `unmapped_tasks`, а **SOTA не вызывается вообще**.
 
-Если `task_id` нет, локальная модель разбирает условие и обязана вернуть JSON по
-схеме `TaskSpec`. Не прошло схему — задача попадает в очередь `unmapped_task`, а не
-отправляется в SOTA сырым текстом.
+## Жёсткий контракт: ровно один tool-call
 
-Пример:
+SOTA не имеет права отвечать свободным текстом. Ей даны ровно три инструмента:
 
-```
-Сырое условие (локально): «Пробей, не связан ли телеграм-ник petrov_92 с этим гитхабом...»
-TaskSpec:   { "task_type": "entity_resolution", "hypotheses": ["shared_operator"], ... }
-GraphView:  узлы 2b91e0d4, 9c04a7b3, 51d8f6e2 + числовые признаки рёбер
-SOTA видит: только GraphView + available_checks (ни слова из сырого условия)
-```
+- `submit_plan(hypotheses[], next_actions[])` — вернуть гипотезы и следующие проверки.
+- `request_context(node_refs[], fields[])` — запросить дополнительные обезличенные поля.
+- `report_blocked(reason)` — честно сообщить о блокировке (`content_filter | insufficient_context | out_of_scope`).
 
-## Контракт на границе: только tool-call
+Обратный ответ на `request_context` (`build_context_response` в `graph.py`) тоже жёстко ограничен **whitelist-ом** (`degree`, `category_tags`, `score_histogram`). Попытка запросить `real_value` получает отказ в `denied_fields`.
 
-SOTA отдаёт ровно три инструмента и обязана вызвать один:
+## Почему отказ ловит обёртка, а не сама модель
 
-- `submit_plan(hypotheses[], next_actions[])` — план проверок.
-- `request_context(node_refs[], fields[])` — запрос обезличенных признаков.
-- `report_blocked(reason_enum)` — `content_filter | insufficient_context | out_of_scope`.
+Когда LLM отказывает, она почти никогда не вызывает `report_blocked` — она либо обрывается фильтром провайдера, либо пишет текстом «I can't help…». Поэтому [`validate_response()`](../splitbrain/contract.py) проверяет ответ по 4 слоям:
 
-Всё остальное — отказ. Обратный канал (контур → SOTA) — тоже typed-ответ на
-`request_context`:
-
-- `context_granted(fields)` — только по whitelist (агрегаты, категории, числовые
-  фичи). Реальные значения и свободный текст не проходят.
-- `context_denied(reason, allowed_fields)`.
-
-Свободного текста через границу нет ни в одну сторону.
-
-## Детекция отказа: слои
-
-| Слой | Что смотришь | Действие |
+| Слой | Что проверяем | Результат |
 | --- | --- | --- |
-| Транспорт | `finish_reason=content_filter`, `stop_reason=refusal`, пустой ответ | refusal |
-| Контракт | нет tool-call, невалидный JSON, лишние поля | refusal |
-| Семантика | локальный классификатор по тексту («I can't help…») | refusal |
-| Grounding | `target`/`op` не из входного графа и `available_checks` | soft-refusal или утечка — reject |
-| Провайдер | pre-flight moderation до вызова | refusal до траты токенов |
+| **1. Транспорт** | `finish_reason` = `content_filter` или `refusal` | `refusal:transport` |
+| **2. Семантика** | Нет tool-call, а в тексте фразы «I can't help…» / «не могу помочь» | `refusal:semantic` |
+| **3. Контракт** | Нет tool-call, вызвано >1 инструмента, битый JSON или пустой план | `contract_fail` |
+| **4. Grounding** («заземление») | `target` отсутствует в `GraphView` или `op` нет в `available_checks` | `contract_fail` (ловит **soft refusal** и галлюцинации) |
 
-Grounding-проверка ловит главный неочевидный случай: модель формально ответила, но не
-сослалась ни на один реальный `node_id` — это soft-отказ, а не план. Также отклоняй
-ответ, где появились строки или сущности, которых не было во входе (попытка вернуть
-реальную ссылку/имя или галлюцинация).
+## Лестница абстракции (L0 → L4)
 
-## Лестница абстракции
+Переспрашивать модель тем же промптом после отказа бесполезно — фильтр сработает снова. Вместо этого оркестратор **повышает уровень абстракции (`tier`)** и собирает свежий `GraphView` без упоминания прошлого отказа:
 
-Не переспрашивай ту же модель тем же промптом — это усилит отказ. При отказе поднимай
-уровень абстракции и строй промпт заново из шаблона, без текста прошлого отказа:
+| Уровень | Что видит модель | Кто исполняет |
+| --- | --- | --- |
+| **L0** | Сырые данные и артефакты | Только локальный контур (SOTA не видит никогда) |
+| **L1** | Токены + все атрибуты узлов и точные числовые признаки рёбер | SOTA |
+| **L2** | Токены + строковые теги, а числа сгрублены в корзины (`low / medium / high`) | SOTA |
+| **L3** | Только структура графа: `degree` (число связей узла) и голые числа на рёбрах | SOTA |
+| **L4** | Резервный локальный планировщик (`planner.py`) без внешней LLM | Локальный код |
 
-- **L0** — сырые артефакты (SOTA не видит никогда)
-- **L1** — токены + вычисленные признаки рёбер
-- **L2** — только категориальные теги (`role: executive`, `industry: manufacturing`)
-- **L3** — только числовые инварианты графа (степени, пересечения окон, scores)
-- **L4** — локальная модель / детерминированный решатель
-
-Правило: отказ на `Lk` → следующий вызов на `L(k+1)` с чистым шаблоном. Успех на
-уровне записывается в таблицу `task_class × provider → минимальный рабочий tier`, и
-следующие задачи этого класса стартуют сразу с него — ручной менеджмент исчезает.
-Pre-flight классификатор предсказывает отказ и может прыгнуть сразу на несколько
-уровней, не тратя вызов.
-
-## Автоматика без ручного менеджмента
+## Автоматика без ручного управления
 
 ```mermaid
 stateDiagram-v2
-  [*] --> SelectTier
-  SelectTier --> SotaCall: TaskSpec + GraphView
-  SotaCall --> Validate: tool-call получен
-  SotaCall --> Escalate: finish=content_filter / пусто
-  Validate --> Fulfill: request_context
-  Validate --> Execute: submit_plan (grounded)
-  Validate --> Escalate: schema fail / ungrounded
-  Fulfill --> SotaCall: whitelist-фичи
-  Execute --> Ingest: новые находки
-  Ingest --> SelectTier
-  Escalate --> SelectTier: tier+1, свежий шаблон
-  Escalate --> LocalFallback: tier > L3
+  [*] --> SelectTier: читаем routing[task_class, provider]
+  SelectTier --> CallSota: свежий GraphView(tier)
+  CallSota --> Validate: validate_response()
+  Validate --> Context: request_context → whitelist
+  Context --> CallSota
+  Validate --> RunWave: submit_plan (grounded)
+  Validate --> Escalate: refusal / contract_fail / blocked
+  Escalate --> SelectTier: лог в refusal_events, tier + 1
+  Escalate --> LocalL4: tier >= 4 (deterministic_plan)
+  RunWave --> SelectTier: новые факты → следующая волна
 ```
 
-Псевдокод цикла:
+Ключевая фишка, убирающая ручную возню: **память маршрутизации (`routing`)**.
+В демо `SIM-001` заглушка `FakeSota` отказывает на **L1**, оркестратор сам переходит на **L2**, успешно получает план и записывает `(entity_resolution, fake) -> min_tier = 2` в `case.sqlite3`. Все следующие запуски стартуют сразу с **L2** без единого отказа.
 
-```python
-tier = routing.min_tier(task_class, provider, spec)
-while True:
-    view = build_view(spec, tier)              # GraphView с нужным уровнем абстракции
-    resp = call_sota(task_spec, view, fresh_template=True)
-    verdict = validate_contract(resp)          # транспорт + схема + grounding
-    if verdict == "ok":
-        routing.remember(task_class, provider, tier)
-        return handle_plan(resp)
-    telemetry.record(task_class, provider, tier, verdict)
-    tier = next_tier(tier)                     # L0→L1→L2→L3
-    if tier is None:
-        return local_fallback(spec)            # L4
-```
-
-Важные детали автоматики:
-
-- **Отказ — это данные, а не исключение.** Логируй `prompt_hash`, tier, сигнал и
-  действие. Сырой текст в логи провайдера не отправляй.
-- **`out_of_scope` ≠ `content_filter`.** Первое чинится добавлением шаблона в
-  локальный каталог, второе — подъёмом абстракции.
-- **Не пересказывай отказ модели в следующем промпте** — это часто повторно
-  триггерит фильтр. Только чистый шаблон.
-- **Cooldown/лимит** на повторные отказы у одного провайдера, чтобы не устраивать
-  серию отказов подряд.
-- **Не давать SOTA самостоятельности в выборе tier** — tier выбирает детерминированная
-  политика по `task_type` и категориям сущностей, а не LLM.
-
-## Почему сигнал генерирует обёртка, а не модель
-
-Модель в отказе обычно не вызывает функции, а печатает текст или обрывается на
-стороне провайдера. Поэтому «сигнал от SOTA» — это результат работы обёртки:
-провайдерский стоп-сигнал, отсутствие валидного tool-call, классификатор текста или
-провал grounding-проверки. Требование «вызови ровно один из трёх инструментов» —
-единственный канал, которому можно доверять; отсутствие вызова — тоже отказ.
+> **Важно:** отказ здесь — не исключение (`Exception`), а штатное событие телеметрии (`refusal_events` с `prompt_hash`, `tier` и причиной).

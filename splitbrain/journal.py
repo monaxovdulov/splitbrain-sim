@@ -1,3 +1,15 @@
+"""База состояния кейса (`CaseDB`) на базе SQLite в режиме WAL.
+
+Что хранится в `case.sqlite3`:
+- `facts`, `edges`, `events` — append-only (только дописываемый) журнал фактов и связей;
+- `jobs` — очередь задач волны с `idempotency_key` (защитой от дублей);
+- `receipts` и `nonces` — подписанные квитанции в хеш-цепочке и учёт одноразовых `nonce`;
+- `routing` и `refusal_events` — память минимального рабочего `tier` и телеметрия отказов.
+
+Режим SQLite WAL (Write-Ahead Logging) позволяет параллельным потокам безопасно
+читать и дописывать записи без блокировки всей базы.
+"""
+
 from __future__ import annotations
 
 import json
@@ -11,7 +23,7 @@ from .util import utc_now
 
 
 class CaseDB:
-    """Case state: append-only facts/edges, jobs, receipts, routing, telemetry."""
+    """Хранилище кейса: append-only факты/рёбра, очередь джобов, квитанции, роутинг."""
 
     def __init__(self, db_path: Path) -> None:
         self.db_path = Path(db_path)

@@ -1,8 +1,15 @@
+"""Утилиты для квитанций (receipts) и хеширования извлечённых фактов.
+
+Квитанция — это «чек» о том, что локальный раннер реально выполнил проверку.
+Хеш-цепочка начинается с `GENESIS_PREV` (64 нуля) и связывает каждую новую квитанцию
+с предыдущей через `prev_hash` (как коммиты в Git).
+"""
+
 from __future__ import annotations
 
 from .canonical import canonical_json, sha256_hex
 
-GENESIS_PREV = "0" * 64
+GENESIS_PREV = "0" * 64  # «нулевой» хеш перед самой первой квитанцией кейса
 
 
 def normalize_facts(facts: list[dict]) -> list[dict]:

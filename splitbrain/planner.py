@@ -1,8 +1,15 @@
+"""Локальный детерминированный планировщик (правила без LLM).
+
+Используется в двух местах:
+- внутри `FakeSota` на уровнях L2/L3 (чтобы демо работало офлайн без API-ключей);
+- как резервный уровень L4 (local fallback), если внешняя SOTA отказала на L1–L3.
+"""
+
 from __future__ import annotations
 
 
 def deterministic_plan(view: dict) -> dict:
-    """Local deterministic planner used by FakeSota (L2+) and L4 fallback."""
+    """Строит план проверок только по типам узлов, рёбрам и списку `available_checks`."""
     nodes = view.get("nodes", [])
     edges = view.get("edges", [])
     ops = {
@@ -32,7 +39,7 @@ def deterministic_plan(view: dict) -> dict:
                     "id": "a_whois",
                     "op": "whois_history",
                     "target": target,
-                    "reason": "verify registrant relation for domain node",
+                    "reason": "проверить связь регистранта для узла домена (email_domain)",
                 }
             )
 
@@ -48,7 +55,7 @@ def deterministic_plan(view: dict) -> dict:
                     "id": "a_activity",
                     "op": "activity_heatmap_compare",
                     "targets": targets,
-                    "reason": "compare activity profile invariants for handle nodes",
+                    "reason": "сравнить суточный ритм активности (activity heatmap) двух handle-узлов",
                 }
             )
 
@@ -60,22 +67,21 @@ def deterministic_plan(view: dict) -> dict:
                         "id": f"a_platform_{handle['id'][:4]}",
                         "op": "username_cross_platform",
                         "target": handle["id"],
-                        "reason": "enumerate platform presence for handle node",
+                        "reason": "проверить присутствие handle-узла на других платформах",
                     }
                 )
                 break
 
     if len(handles) >= 2:
         hypotheses.append(
-            f"handle nodes {handles[0]['id']} and {handles[1]['id']} may belong to"
-            " one operator based on lexical similarity features"
+            f"handle-узлы {handles[0]['id']} и {handles[1]['id']} вероятно принадлежат"
+            " одному оператору (по признаку lexical_similarity)"
         )
     if domains:
         hypotheses.append(
-            f"domain node {domains[0]['id']} is the primary verification point for"
-            " operator linkage"
+            f"узел домена {domains[0]['id']} — главная точка проверки связи оператора"
         )
     if not hypotheses and nodes:
-        hypotheses.append("graph structure inspected; no additional linkage hypotheses")
+        hypotheses.append("структура графа проверена; дополнительных гипотез о связях нет")
 
     return {"hypotheses": hypotheses, "next_actions": actions}

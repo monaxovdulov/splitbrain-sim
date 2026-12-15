@@ -1,3 +1,10 @@
+"""Content-addressed хранилище сырых артефактов (BlobStore).
+
+Content-addressed («адресация по содержимому») — это как `dict[sha256(bytes), bytes]`
+на диске: имя файла равно SHA-256 хешу его содержимого (`blobs/<первые 2 символа>/<хеш>`).
+Плюсы: одинаковые ответы не дублируются, а любую подмену файла сразу поймает сверка хеша.
+"""
+
 from __future__ import annotations
 
 import hashlib
@@ -7,7 +14,7 @@ from pathlib import Path
 
 
 class BlobStore:
-    """Content-addressed immutable artifact store: blobs/<sha[:2]>/<sha>."""
+    """Иммутабельное хранилище сырых байтов по адресу `blobs/<sha[:2]>/<sha>`."""
 
     def __init__(self, case_dir: Path | str) -> None:
         self.root = Path(case_dir) / "blobs"

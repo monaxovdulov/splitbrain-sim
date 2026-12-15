@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Урок 3: Контракт агента и лестница L0–L4 — splitbrain-sim</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/nav.js" defer></script>
+  <script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+  <header id="site-nav" class="topbar" data-base=".." data-current="0003"></header>
+
+  <main>
+    <p class="eyebrow">Урок 03 из 04 · Агентный контракт и отказы</p>
+    <h1>Контракт агента и лестница абстракции (L0 → L4)</h1>
+    <p class="lead">
+      Это самая знакомая для вас территория — ИИ-агенты и tool-calling, но с жёсткой
+      инженерной дисциплиной: отказ здесь не падает с ошибкой, а автоматически перестраивает запрос.
+    </p>
+
+    <h2>1. Почему отказ ловит обёртка, а не сама LLM</h2>
+    <p>
+      Если просить модель «если не можешь — вызови <code>report_blocked</code>», в реальности при
+      срабатывании фильтра безопасности она либо обрывается на сервере провайдера
+      (<code>finish_reason="content_filter"</code>), либо пишет вежливый текст без вызова инструмента.
+    </p>
+    <p>
+      Поэтому в <code>splitbrain/contract.py</code> действует жёсткое правило:
+      <strong>SOTA обязана вернуть ровно один tool-call</strong> из списка
+      <code>submit_plan</code> / <code>request_context</code> / <code>report_blocked</code>,
+      и каждая цель должна пройти проверку <strong><code>grounding</code></strong> («заземление» —
+      узел реально есть во входном графе, а операция — в <code>available_checks</code>).
+    </p>
+
+    <div class="callout python">
+      <span class="callout-title">Аналогия из агентного Python</span>
+      Представьте жёсткий Pydantic-валидатор на выходе LLM, который проверяет не только схему,
+      но и <code>assert target in valid_node_ids</code>. Если модель «отписалась» текстом или выдумала
+      свой ID — это <strong>soft refusal</strong> (мягкий отказ), и оркестратор поднимает <code>tier + 1</code>.
+    </div>
+
+    <h2>2. Как работает лестница абстракции L0 → L4</h2>
+    <p>
+      После отказа <strong>нельзя</strong> переспрашивать модель тем же промптом (и нельзя вставлять
+      прошлый отказ в историю чата — фильтр сработает снова). Оркестратор в <code>orchestrator.py</code>
+      собирает <em>свежий</em> <code>GraphView</code> более высокого уровня абстракции, а рабочий уровень
+      запоминает в таблице <code>routing</code>.
+    </p>
+
+    <div class="lab">
+      <div class="lab-header">
+        <strong>Лаборатория: как сжимается граф <code>SIM-001</code> по уровням L0–L4</strong>
+        <span class="lab-badge">интерактив</span>
+      </div>
+      <div class="controls" id="tier-buttons">
+        <button type="button" class="btn" data-tier="0">L0 (только локально)</button>
+        <button type="button" class="btn active" data-tier="1">L1 (полный граф)</button>
+        <button type="button" class="btn" data-tier="2">L2 (теги + корзины)</button>
+        <button type="button" class="btn" data-tier="3">L3 (только числа)</button>
+        <button type="button" class="btn" data-tier="4">L4 (локальный код)</button>
+      </div>
+      <div id="tier-status" style="margin-bottom:0.75rem"></div>
+      <pre><code id="tier-json"></code></pre>
+    </div>
+
+    <div id="quiz-0003"></div>
+
+    <h2>Первоисточники и код</h2>
+    <ul>
+      <li>Код в репозитории: <code>splitbrain/contract.py</code>, <code>splitbrain/orchestrator.py</code>, <code>splitbrain/sota.py</code>, <code>tests/test_contract.py</code>.</li>
+      <li>Безопасность LLM-агентов и строгие границы контрактов: <a href="https://genai.owasp.org/" target="_blank" rel="noopener">OWASP Gen AI Security Project</a>.</li>
+      <li>Справочник: <a href="../reference/cheatsheet.html">Шпаргалка по всем терминам</a>.</li>
+    </ul>
+
+    <div class="ask-agent">
+      <strong>Есть вопрос?</strong> Спросите агента в чате — например: «как подключить реальный OpenAI/Anthropic/Gemini API вместо <code>FakeSota</code> через протокол <code>SotaClient</code>?»
+    </div>
+
+    <div class="lesson-footer">
+      <a href="./0002-privacy-and-tokens.html">← Урок 2: Приватность графа</a>
+      <a href="./0004-dag-and-receipts.html">Урок 4: DAG и квитанции →</a>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const TIERS = {
+        0: {
+          pill: '<span class="status-pill bad">L0: НИКОГДА не уходит в SOTA</span> — сырые данные из world.json, живут только внутри локального контура.',
+          json: {
+            warning: "Сырые значения видны только локальному Python и Vault",
+            entities: [
+              { type: "person", real_value: "Иван Петров", attrs: { lang: "ru", role: "executive" } },
+              { type: "handle", real_value: "petrov_92", attrs: { platform: "telegram" } },
+              { type: "email_domain", real_value: "petrov-factory.by" }
+            ]
+          }
+        },
+        1: {
+          pill: '<span class="status-pill bad">L1: FakeSota даёт content_filter</span> — токены + все атрибуты + точные числа. Оркестратор логирует отказ и поднимает tier до L2.',
+          json: {
+            task: "entity_resolution",
+            tier: 1,
+            nodes: [
+              { id: "7f3a91c2ab", type: "person", attrs: { lang: "ru", tz_hint: "UTC+3", role: "executive", industry: "manufacturing" } },
+              { id: "2b91e0d411", type: "handle", attrs: { platform: "telegram" } }
+            ],
+            edges: [
+              { from: "2b91e0d411", to: "7f3a91c2ab", relation: "lexical_similarity", score: 0.72 },
+              { from: "2b91e0d411", to: "7f3a91c2ab", relation: "mentioned_in_group", confidence: 0.6 }
+            ]
+          }
+        },
+        2: {
+          pill: '<span class="status-pill ok">L2: FakeSota возвращает submit_plan</span> — числа сгрублены в корзины (low/medium/high). Оркестратор запоминает min_tier = 2 в routing.',
+          json: {
+            task: "entity_resolution",
+            tier: 2,
+            nodes: [
+              { id: "7f3a91c2ab", type: "person", attrs: { lang: "ru", tz_hint: "UTC+3", role: "executive", industry: "manufacturing" } },
+              { id: "2b91e0d411", type: "handle", attrs: { platform: "telegram" } }
+            ],
+            edges: [
+              { from: "2b91e0d411", to: "7f3a91c2ab", relation: "lexical_similarity", score_bucket: "medium" },
+              { from: "2b91e0d411", to: "7f3a91c2ab", relation: "mentioned_in_group", confidence_bucket: "medium" }
+            ]
+          }
+        },
+        3: {
+          pill: '<span class="status-pill ok">L3: максимальная абстракция для SOTA</span> — строковые теги убраны, остались только степени узлов (degree) и числа на рёбрах.',
+          json: {
+            task: "entity_resolution",
+            tier: 3,
+            nodes: [
+              { id: "7f3a91c2ab", type: "person", attrs: { degree: 2 } },
+              { id: "2b91e0d411", type: "handle", attrs: { degree: 3 } }
+            ],
+            edges: [
+              { from: "2b91e0d411", to: "7f3a91c2ab", relation: "lexical_similarity", score: 0.72 },
+              { from: "2b91e0d411", to: "7f3a91c2ab", relation: "mentioned_in_group", confidence: 0.6 }
+            ]
+          }
+        },
+        4: {
+          pill: '<span class="status-pill ok">L4: локальный fallback (planner.py)</span> — внешняя SOTA вообще не вызывается, план строит детерминированный Python.',
+          json: {
+            executor: "splitbrain.planner.deterministic_plan",
+            note: "Срабатывает автоматически, если SOTA отказала на L1, L2 и L3",
+            next_actions: [
+              { op: "whois_history", target: "51d8f6e209" },
+              { op: "activity_heatmap_compare", targets: ["2b91e0d411", "9c04a7b30e"] }
+            ]
+          }
+        }
+      };
+
+      const statusEl = document.getElementById("tier-status");
+      const jsonEl = document.getElementById("tier-json");
+      const btns = Array.from(document.querySelectorAll("#tier-buttons button"));
+
+      function select(t) {
+        btns.forEach((b) => b.classList.toggle("active", b.dataset.tier === String(t)));
+        statusEl.innerHTML = TIERS[t].pill;
+        jsonEl.textContent = JSON.stringify(TIERS[t].json, null, 2);
+      }
+
+      btns.forEach((b) => b.addEventListener("click", () => select(b.dataset.tier)));
+      select(1);
+
+      window.renderQuiz("quiz-0003", "0003", [
+        {
+          prompt: "Что делает orchestrator.py, если task_id отсутствует в taxonomy.json?",
+          options: [
+            "Отправляет текст задачи в SOTA на уровне L3",
+            "Пишет задачу в unmapped_tasks без вызова SOTA",
+            "Создаёт новый тип задачи и сохраняет в Vault"
+          ],
+          answer: 1,
+          explanation: "Неизвестная задача никогда не уходит во внешний API сырым текстом — она попадает в таблицу unmapped_tasks."
+        },
+        {
+          prompt: "Зачем в contract.py нужна проверка grounding на ответе submit_plan?",
+          options: [
+            "Отсечь выдуманные цели и неразрешённые операции",
+            "Перевести текст гипотез модели на русский язык",
+            "Проверить цифровую подпись квитанции от раннера"
+          ],
+          answer: 0,
+          explanation: "Grounding гарантирует, что каждый target действительно есть во входном GraphView, а каждая операция op — в локальном списке available_checks."
+        },
+        {
+          prompt: "Зачем оркестратор хранит таблицу routing (task_class × provider → min_tier)?",
+          options: [
+            "Чтобы хранить секретные ключи подписи всех волн",
+            "Чтобы перемешивать порядок узлов перед отправкой",
+            "Чтобы сразу стартовать с рабочего уровня без отказов"
+          ],
+          answer: 2,
+          explanation: "Запомнив, что entity_resolution на данном провайдере работает с L2, все следующие запуски сразу начинают с L2 и не тратят вызов на отказ на L1."
+        }
+      ]);
+    });
+  </script>
+</body>
+</html>

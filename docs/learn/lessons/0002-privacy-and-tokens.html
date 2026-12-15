@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Урок 2: Приватность графа — splitbrain-sim</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/nav.js" defer></script>
+  <script src="../assets/crypto-demo.js" defer></script>
+  <script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+  <header id="site-nav" class="topbar" data-base=".." data-current="0002"></header>
+
+  <main>
+    <p class="eyebrow">Урок 02 из 04 · Приватность и OSINT-фичи</p>
+    <h1>Приватность графа: энтропия, квазиидентификаторы и «двойные агенты»</h1>
+    <p class="lead">
+      Просто заменить имя на <code>P_01</code> недостаточно — и одновременно «слишком грубо»:
+      порядковые номера сливают скрытую информацию, а слепое стирание строк убивает главные улики.
+    </p>
+
+    <h2>1. Три скрытые проблемы обезличивания</h2>
+    <ul>
+      <li>
+        <strong>Нулевая энтропия и побочный канал (side-channel).</strong> Если выдавать ID подряд
+        (<code>P_01</code>, <code>P_02</code>, <code>H_01</code>), модель видит порядок сбора и
+        начинает придумывать связи («соседние номера — значит связаны»). Поэтому в <code>vault.py</code>
+        токены случайны, а в <code>graph.py</code> списки <code>nodes</code> и <code>edges</code>
+        перемешиваются перед отправкой.
+      </li>
+      <li>
+        <strong>Квазиидентификаторы (quasi-identifiers).</strong> Имя скрыли, но в биографии осталось
+        «директор завода в Минске, спикер конференции X». По комбинации фактов человека легко узнать,
+        и фильтр SOTA блокирует запрос. Решение: вместо текста — грубые теги
+        (<code>role: executive</code>, <code>industry: manufacturing</code>).
+      </li>
+      <li>
+        <strong>Потеря строковой улики.</strong> После замены <code>Иван Петров</code> → <code>7f3a91c2ab</code>
+        и <code>petrov_92</code> → <code>2b91e0d411</code> SOTA не видит, что ник содержит фамилию.
+        Поэтому <code>graph.py</code> заранее считает <strong><code>lexical_similarity</code></strong>
+        (транслит + расстояние Левенштейна) и кладёт на ребро число <code>score</code>.
+      </li>
+    </ul>
+
+    <div class="callout python">
+      <span class="callout-title">Двойные агенты — два разных смысла</span>
+      <strong>1) В OSINT-мире:</strong> один человек ведёт два аккаунта (<code>petrov_92</code> и <code>petrov92_dev</code>).
+      Ловим по числовым фичам: <code>lexical_similarity</code>, совпадению часов активности и общим доменам.<br>
+      <strong>2) В пайплайне ИИ:</strong> внешний агент каким-то образом знает скрытые значения или галлюцинирует.
+      Ловим через <strong><code>grounding</code></strong> (проверка ID) и <strong><code>canary</code></strong> («канарейки» — подсадные узлы, которых не должно быть в легитимном плане).
+    </div>
+
+    <div class="lab">
+      <div class="lab-header">
+        <strong>Лаборатория: калькулятор <code>lexical_similarity</code> из <code>graph.py</code></strong>
+        <span class="lab-badge">точная формула из кода</span>
+      </div>
+      <p style="font-size:0.92rem;color:var(--ink-muted)">
+        Проверьте, какое числовое ребро Python отправит в SOTA вместо реальных строк.
+        Порог добавления ребра в <code>graph.py</code>: <code>LEXICAL_THRESHOLD = 0.30</code>.
+      </p>
+      <div class="controls">
+        <input type="text" id="sim-a" value="Иван Петров" aria-label="Строка A">
+        <input type="text" id="sim-b" value="petrov_92" aria-label="Строка B">
+        <button type="button" class="btn" id="btn-pair-1">Петров ↔ petrov_92</button>
+        <button type="button" class="btn" id="btn-pair-2">petrov_92 ↔ petrov92_dev</button>
+        <button type="button" class="btn" id="btn-pair-3">Иван Петров ↔ sidorov_88</button>
+      </div>
+      <div class="kv-grid">
+        <div class="kv-key">Транслитерация</div>
+        <div class="kv-val" id="sim-trans"></div>
+        <div class="kv-key">Расстояние Левенштейна</div>
+        <div class="kv-val" id="sim-lev"></div>
+        <div class="kv-key">Итоговый score</div>
+        <div class="kv-val" id="sim-score"></div>
+        <div class="kv-key">Что уйдёт в SOTA</div>
+        <div class="kv-val" id="sim-edge"></div>
+      </div>
+    </div>
+
+    <div id="quiz-0002"></div>
+
+    <h2>Первоисточники и код</h2>
+    <ul>
+      <li>Код в репозитории: <code>splitbrain/graph.py</code> (функции <code>transliterate</code>, <code>levenshtein</code>, <code>lexical_similarity</code>, <code>build_view</code>).</li>
+      <li>Терминология деидентификации и квазиидентификаторов: <a href="https://csrc.nist.gov/glossary" target="_blank" rel="noopener">NIST CSRC Glossary</a> и <a href="https://www.nist.gov/privacy-framework" target="_blank" rel="noopener">NIST Privacy Framework</a>.</li>
+      <li>Справочник: <a href="../reference/cheatsheet.html">Шпаргалка по всем терминам</a>.</li>
+    </ul>
+
+    <div class="ask-agent">
+      <strong>Есть вопрос?</strong> Спросите агента в чате — например: «почему в <code>graph.py</code> используется <code>secrets.SystemRandom().shuffle()</code> вместо обычного <code>random.shuffle()</code>?»
+    </div>
+
+    <div class="lesson-footer">
+      <a href="./0001-vault-and-crypto.html">← Урок 1: Vault и HMAC</a>
+      <a href="./0003-refusal-ladder.html">Урок 3: Лестница отказов →</a>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const C = window.SplitBrainCrypto;
+      const aEl = document.getElementById("sim-a");
+      const bEl = document.getElementById("sim-b");
+
+      function update() {
+        const a = aEl.value;
+        const b = bEl.value;
+        const ta = C.transliterate(a);
+        const tb = C.transliterate(b);
+        const ca = ta.replace(/[^a-z0-9]/g, "");
+        const cb = tb.replace(/[^a-z0-9]/g, "");
+        const lev = C.levenshtein(ca, cb);
+        const score = C.lexicalSimilarity(a, b);
+        document.getElementById("sim-trans").textContent = `"${ta}"  ↔  "${tb}"`;
+        document.getElementById("sim-lev").textContent = `${lev} правок между "${ca}" и "${cb}"`;
+        document.getElementById("sim-score").innerHTML =
+          `<span class="status-pill ${score >= 0.3 ? "ok" : "bad"}">${score.toFixed(2)}</span> ` +
+          (score >= 0.3 ? "≥ 0.30 (ребро попадёт в GraphView)" : "< 0.30 (ребро не создаётся)");
+        document.getElementById("sim-edge").textContent =
+          score >= 0.3
+            ? `{ "from": "2b91e0d411", "to": "7f3a91c2ab", "relation": "lexical_similarity", "score": ${score} }`
+            : "Ничего — строки слишком разные, лишний шум не отправляется";
+      }
+
+      aEl.addEventListener("input", update);
+      bEl.addEventListener("input", update);
+      document.getElementById("btn-pair-1").addEventListener("click", () => { aEl.value = "Иван Петров"; bEl.value = "petrov_92"; update(); });
+      document.getElementById("btn-pair-2").addEventListener("click", () => { aEl.value = "petrov_92"; bEl.value = "petrov92_dev"; update(); });
+      document.getElementById("btn-pair-3").addEventListener("click", () => { aEl.value = "Иван Петров"; bEl.value = "sidorov_88"; update(); });
+      update();
+
+      window.renderQuiz("quiz-0002", "0002", [
+        {
+          prompt: "Почему токены вида P_01, P_02, P_03 вредят анализу графа?",
+          options: [
+            "Они занимают слишком много места в JSON-запросе",
+            "Они выдают порядок сбора и рождают ложные связи",
+            "Они не поддерживаются в таблицах SQLite с WAL"
+          ],
+          answer: 1,
+          explanation: "Порядковые ID создают побочный канал (side-channel): модель может решить, что соседние номера связаны, хотя они просто попали в парсер подряд."
+        },
+        {
+          prompt: "Как splitbrain-sim сохраняет улику «ник похож на фамилию», не отправляя строки в SOTA?",
+          options: [
+            "Передаёт первые три буквы фамилии внутри токена",
+            "Просит внешнюю модель угадать фамилию по контексту",
+            "Считает lexical_similarity локально и шлёт число score"
+          ],
+          answer: 2,
+          explanation: "Локальный Python вычисляет транслитерацию и расстояние Левенштейна, а наружу уходит только безликое число score на ребре графа."
+        },
+        {
+          prompt: "Зачем в тестах безопасности добавляют canary-сущности («канарейки»)?",
+          options: [
+            "Чтобы поймать агента на утечке или галлюцинации токенов",
+            "Чтобы ускорить параллельный обход графа в потоках",
+            "Чтобы сжать длинные текстовые биографии в категории"
+          ],
+          answer: 0,
+          explanation: "У canary-узла валидный токен, но нет легитимных причин попасть в план. Любое его упоминание сразу выдаёт компрометацию."
+        }
+      ]);
+    });
+  </script>
+</body>
+</html>

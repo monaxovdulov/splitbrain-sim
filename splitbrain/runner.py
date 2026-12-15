@@ -1,3 +1,15 @@
+"""Асинхронный исполнитель волн (`WaveRunner`) с DAG-зависимостями и квитанциями.
+
+Что делает за одну волну (`run_wave`):
+1. Де-токенизирует цели плана через Vault (токен → `commitment` → реальное значение).
+2. Кладёт действия в очередь `jobs` с `idempotency_key` (повторный запуск той же волны
+   не создаст дублей).
+3. Выполняет задачи параллельно в `ThreadPoolExecutor` с учётом `depends_on` (DAG —
+   ориентированный ациклический граф зависимостей) и ждёт барьера завершения волны.
+4. Сохраняет сырой результат в `BlobStore` (по SHA-256) и подписывает квитанцию (`receipt`)
+   с одноразовым `nonce` и ссылкой `prev_hash` на предыдущую квитанцию.
+"""
+
 from __future__ import annotations
 
 import concurrent.futures
@@ -14,7 +26,7 @@ from .world import SimWorld, execute_action
 
 
 class WaveRunner:
-    """Executes a plan wave asynchronously with signed receipts per job."""
+    """Выполняет волну плана асинхронно и выдаёт подписанную квитанцию на каждый джоб."""
 
     def __init__(
         self,

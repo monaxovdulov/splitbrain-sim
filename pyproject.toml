@@ -1,7 +1,7 @@
 [project]
 name = "splitbrain-sim"
 version = "0.1.0"
-description = "Split-brain OSINT simulator core: vault, tokenized graph, refusal ladder, async receipts"
+description = "Split-Brain OSINT simulator: локальный Vault, обезличенный граф, лестница отказов L1-L4 и подписанные квитанции"
 requires-python = ">=3.11"
 dependencies = []
 

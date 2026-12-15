@@ -1,3 +1,13 @@
+"""Локальный сейф сущностей (Vault) на базе SQLite.
+
+Главный принцип: реальные значения (ФИО, ники, домены, почты) НИКОГДА не уходят в SOTA.
+Внутри Vault у каждой сущности два разных идентификатора:
+- `commitment` = HMAC(secret, [kind, canonical_value]) — постоянный ключ на весь кейс;
+  на него ссылаются квитанции и журнал фактов.
+- `token` — случайная 10-символьная hex-строка, живущая в рамках `epoch` (эпохи).
+  Токен не выдаёт ни тип, ни длину, ни порядок создания; его можно ротировать, не ломая пруфы.
+"""
+
 from __future__ import annotations
 
 import secrets
@@ -11,11 +21,12 @@ from .util import load_or_create_key, utc_now
 
 
 def canonical_value(value: str) -> str:
+    """Нормализует строку (Unicode NFKC, trim, нижний регистр) перед хешированием."""
     return unicodedata.normalize("NFKC", value).strip().casefold()
 
 
 class Vault:
-    """Deterministic entity vault: real values never leave this layer."""
+    """Детерминированный сейф сущностей: реальные значения не покидают этот слой."""
 
     def __init__(self, db_path: Path, secret: bytes) -> None:
         self.db_path = Path(db_path)

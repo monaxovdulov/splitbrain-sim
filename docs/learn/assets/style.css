@@ -1,0 +1,574 @@
+/* Общая таблица стилей курса splitbrain-sim (вдохновлено типографикой Э. Тафти) */
+
+:root {
+  --bg: #fbfaf6;
+  --surface: #ffffff;
+  --surface-alt: #f3f0e6;
+  --ink: #1e1d1a;
+  --ink-muted: #57534a;
+  --border: #dfd9ca;
+  --accent: #9b3d1e;
+  --accent-soft: #f7ebe6;
+  --ok: #1d6b45;
+  --ok-soft: #e6f4ec;
+  --bad: #a62626;
+  --bad-soft: #fbeaea;
+  --code-bg: #1f2229;
+  --code-ink: #e8ecf2;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16.5px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.topbar-inner {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0.7rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.2rem;
+}
+
+.brand {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.02em;
+}
+
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.nav-links a {
+  text-decoration: none;
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav-links a:hover {
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+.nav-links a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: #e6c6bb;
+  font-weight: 600;
+}
+
+.nav-links a.done::after {
+  content: " ✓";
+  color: var(--ok);
+  font-weight: 700;
+}
+
+main {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 2.2rem 1.25rem 4rem;
+}
+
+main.wide {
+  max-width: 960px;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin: 0 0 0.4rem;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+h1 {
+  font-size: 2.05rem;
+  margin: 0 0 0.7rem;
+}
+
+h2 {
+  font-size: 1.42rem;
+  margin: 2.2rem 0 0.7rem;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid var(--border);
+}
+
+h3 {
+  font-size: 1.12rem;
+  margin: 1.4rem 0 0.45rem;
+}
+
+.lead {
+  font-size: 1.08rem;
+  color: var(--ink-muted);
+  margin: 0 0 1.6rem;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--surface-alt);
+  padding: 0.12em 0.36em;
+  border-radius: 4px;
+}
+
+pre {
+  background: var(--code-bg);
+  color: var(--code-ink);
+  padding: 1rem 1.15rem;
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  margin: 1rem 0 1.25rem;
+}
+
+pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.callout {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.95rem 1.15rem;
+  margin: 1.25rem 0;
+}
+
+.callout.python {
+  border-left-color: #2b5b84;
+  background: #f4f8fb;
+}
+
+.callout.ok {
+  border-left-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.callout.warn {
+  border-left-color: var(--bad);
+  background: var(--bad-soft);
+}
+
+.callout-title {
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin: 0 0 0.35rem;
+  display: block;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.1rem 0 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 0.94rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+th {
+  background: var(--surface-alt);
+  font-weight: 600;
+  font-size: 0.86rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+/* Карточки уроков */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  margin: 1.4rem 0;
+}
+
+.card {
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.15rem 1.2rem;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px rgba(30, 29, 26, 0.06);
+}
+
+.card-meta {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--accent);
+  margin-bottom: 0.35rem;
+  display: flex;
+  justify-content: space-between;
+}
+
+.card h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.08rem;
+}
+
+.card p {
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+  margin: 0;
+}
+
+/* Интерактивная лаборатория */
+.lab {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.2rem 1.25rem;
+  margin: 1.5rem 0;
+  box-shadow: 0 2px 10px rgba(30, 29, 26, 0.04);
+}
+
+.lab-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.lab-badge {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: var(--accent-soft);
+  color: var(--accent);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin-bottom: 0.9rem;
+}
+
+input[type="text"], select {
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+button.btn {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.48rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+button.btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+button.btn.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+button.btn.primary:hover {
+  background: #7f3016;
+}
+
+button.btn.active {
+  background: var(--ink);
+  color: #fff;
+  border-color: var(--ink);
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 0.45rem 0.9rem;
+  font-size: 0.92rem;
+  align-items: baseline;
+}
+
+.kv-key {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.kv-val {
+  font-family: var(--font-mono);
+  word-break: break-all;
+  background: var(--surface-alt);
+  padding: 0.25rem 0.5rem;
+  border-radius: 5px;
+}
+
+.status-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+
+.status-pill.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.status-pill.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+/* Квиз */
+.quiz-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin: 1.8rem 0;
+}
+
+.quiz-q {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.quiz-q:first-of-type {
+  border-top: none;
+  padding-top: 0.3rem;
+}
+
+.quiz-prompt {
+  font-weight: 600;
+  margin-bottom: 0.65rem;
+}
+
+.quiz-options {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.quiz-opt {
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: 0.94rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.quiz-opt:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.quiz-opt.correct {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.quiz-opt.wrong {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+
+.quiz-feedback {
+  margin-top: 0.55rem;
+  font-size: 0.9rem;
+  color: var(--ink-muted);
+  display: none;
+}
+
+.quiz-feedback.show {
+  display: block;
+}
+
+.quiz-summary {
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 7px;
+  background: var(--surface-alt);
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+/* Подвал урока */
+.lesson-footer {
+  margin-top: 2.4rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.8rem;
+  font-size: 0.94rem;
+}
+
+.ask-agent {
+  margin-top: 1.6rem;
+  padding: 0.95rem 1.1rem;
+  background: var(--surface-alt);
+  border-radius: 8px;
+  font-size: 0.92rem;
+  color: var(--ink-muted);
+}
+
+.chain-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.8rem;
+  margin: 0.9rem 0;
+}
+
+.chain-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.8rem;
+  background: var(--bg);
+  font-size: 0.84rem;
+}
+
+.chain-card.ok {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+
+.chain-card.bad {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+
+.chain-card code {
+  font-size: 0.78rem;
+  word-break: break-all;
+}
+
+@media (max-width: 600px) {
+  .kv-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media print {
+  .topbar, .no-print, .lab, .quiz-box, .ask-agent {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    font-size: 11pt;
+    line-height: 1.4;
+  }
+  main, main.wide {
+    max-width: 100%;
+    padding: 0;
+  }
+  table {
+    font-size: 9.5pt;
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+  }
+  h2 {
+    page-break-after: avoid;
+  }
+}

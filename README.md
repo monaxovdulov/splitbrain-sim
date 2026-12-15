@@ -1,50 +1,60 @@
 # splitbrain-sim
 
-Кодовая реализация архитектуры из [`docs/`](docs/README.md): локальный «грязный»
-контур владеет реальными данными и Vault, SOTA работает только с обезличенным графом
-через tool-контракт, отказы автоматически поднимают уровень абстракции, а каждое
-действие подтверждается подписанной квитанцией с хеш-цепочкой.
+Учебный симулятор архитектуры **Split-Brain** («два мозга») для OSINT-задач на Python.
 
-## Запуск (uv)
+**Суть за 30 секунд.** Если скормить реальные имена, домены и «чувствительную» формулировку во внешнюю сильную LLM (**SOTA** — *State of the Art*, самая сильная модель), случится одно из двух: данные утекут наружу или сработает фильтр отказов.
+Решение — разделить систему на два контура:
+
+1. **Локальный («грязный») контур** — хранит реальные данные в сейфе (**Vault**), считает признаки сходства, выполняет проверки и подписывает квитанции (**receipts**).
+2. **Внешний («чистый») контур (SOTA)** — получает только обезличенный граф со случайными токенами и числовыми признаками. Возвращает план действий строго через **tool-call** (вызов инструмента). Если SOTA отказывает — оркестратор сам поднимает уровень абстракции (**L1 → L4**).
+
+> Если вы знаете Python и ИИ-агентов, но термины вроде `HMAC`, `commitment`, `SQLite WAL`, `DAG`, `nonce` или `idempotency_key` звучат тяжело — откройте интерактивный гид [`docs/learn/index.html`](docs/learn/index.html) (4 коротких урока + шпаргалка на печать).
+
+## Быстрый старт
 
 ```bash
-cd split-brain
-uv sync                      # создаст .venv и поставит pytest
-uv run pytest                # тесты
-uv run splitbrain demo       # прогон демо-кейса SIM-001 в ./demo_case
-uv run splitbrain verify --dir demo_case
+uv sync                                        # создаст .venv и поставит pytest
+uv run pytest                                  # прогон всех тестов
+uv run splitbrain demo --human                 # демо-кейс SIM-001 с понятным отчётом
+uv run splitbrain verify --dir demo_case -H    # проверка подписей и хеш-цепочки
+uv run splitbrain learn --open                 # открыть интерактивные уроки в браузере
 ```
 
-Если на диске мало места и `uv sync` не может скачать pytest, можно переиспользовать
-системный Python с pytest:
+Если нужен машиночитаемый JSON (как раньше), просто уберите флаг `--human` (`-H`).
+Если `uv sync` не может скачать пакеты, можно использовать системный Python:
 
 ```bash
-uv lock
 uv venv --system-site-packages --python "C:/Program Files/Python313/python.exe"
 uv run --no-sync python -m pytest
-uv run --no-sync python -m splitbrain demo --dir demo_case
+uv run --no-sync python -m splitbrain demo --dir demo_case --human
 ```
 
-## Что уже реализовано
+## Карта кода (`splitbrain/`)
 
-- `splitbrain/vault.py` — SQLite Vault: `commitment = HMAC(key, kind+value)`, случайные
-  непрозрачные токены на эпоху, ротация эпох.
-- `splitbrain/graph.py` — сборка `GraphView` по уровням L1/L2/L3, детерминированные
-  lexical-фичи, whitelist-ответы на `request_context`.
-- `splitbrain/contract.py` — валидация tool-call ответов SOTA: транспорт, семантика,
-  схема, grounding.
-- `splitbrain/sota.py` — интерфейс `SotaClient` и `FakeSota`, который отказывает на L1
-  и успешно планирует на L2+ (демонстрация лестницы).
-- `splitbrain/orchestrator.py` — цикл SOTA ↔ грязный контур, лестница L1→L4,
-  запоминание минимального рабочего tier в таблице `routing`, телеметрия отказов.
-- `splitbrain/journal.py`, `splitbrain/blobs.py`, `splitbrain/runner.py`,
-  `splitbrain/verify.py` — очередь джобов, DAG-волны в `ThreadPoolExecutor`,
-  content-addressed блобы, подписанные receipt-ы с `prev_hash`, проверка квитанций.
-- `splitbrain/world.py` + `splitbrain/data/` — симулятор целей и таксономия задач.
+| Файл | Зачем нужен (простыми словами) | Ключевые термины |
+| --- | --- | --- |
+| [`orchestrator.py`](splitbrain/orchestrator.py) | Главный цикл: берёт `TaskSpec`, крутит лестницу L1→L4, запускает волны | `TaskSpec`, `tier`, `routing` |
+| [`vault.py`](splitbrain/vault.py) | Сейф в SQLite: прячет реальные строки за случайными токенами | `Vault`, `commitment`, `HMAC`, `epoch` |
+| [`graph.py`](splitbrain/graph.py) | Собирает обезличенный `GraphView`, считает сходство строк и фильтрует контекст | `GraphView`, `Levenshtein`, `whitelist` |
+| [`contract.py`](splitbrain/contract.py) | Обёртка-валидатор: ловит отказы SOTA и проверяет привязку к графу | `tool-call`, `grounding`, `soft refusal` |
+| [`sota.py`](splitbrain/sota.py) | Интерфейс `SotaClient` и офлайн-заглушка `FakeSota` (отказывает на L1) | `SOTA`, `content_filter` |
+| [`planner.py`](splitbrain/planner.py) | Детерминированный планировщик без LLM (для `FakeSota` и резервного L4) | `L4 fallback` |
+| [`runner.py`](splitbrain/runner.py) | Параллельный исполнитель волн с зависимостями и выдачей квитанций | `DAG`, `idempotency_key`, `nonce` |
+| [`journal.py`](splitbrain/journal.py) | База кейса (`case.sqlite3`): факты, рёбра, очередь джобов, квитанции | `SQLite WAL`, `append-only` |
+| [`blobs.py`](splitbrain/blobs.py) | Хранилище сырых ответов, где имя файла = его SHA-256 хеш | `content-addressed`, `SHA-256` |
+| [`canonical.py`](splitbrain/canonical.py) | Детерминированный JSON, `SHA-256` и `HMAC-SHA256` | `canonical JSON` (RFC 8785) |
+| [`receipts.py`](splitbrain/receipts.py) | Сборка хеша квитанции и `facts_hash`, константа начала цепочки | `prev_hash`, `GENESIS_PREV` |
+| [`signer.py`](splitbrain/signer.py) | Подписант квитанций отдельным ключом `signing.key` | `HMAC`, изоляция ключа |
+| [`verify.py`](splitbrain/verify.py) | Независимый аудит: проверяет цепочку, подписи, блобы и маппинг в Vault | `tamper-evidence` |
+| [`world.py`](splitbrain/world.py) | Офлайн-симулятор мира и проверок из `data/world.json` | `WHOIS`, `activity heatmap` |
+
+## Документация и обучение
+
+- **Интерактивный курс и шпаргалка (рекомендуется):** [`docs/learn/index.html`](docs/learn/index.html) — 4 мини-урока с тренажёрами и квизами + печатная шпаргалка [`cheatsheet.html`](docs/learn/reference/cheatsheet.html).
+- **Короткие тексты в Markdown:** [`docs/README.md`](docs/README.md) — 4 сжатые главы по архитектуре, Vault, лестнице отказов и квитанциям + расширенный [словарь терминов](docs/05-glossary.md).
 
 ## Ограничения MVP
 
-- SOTA-клиент — fake; реальный адаптер подключается через протокол `SotaClient`.
-- Подписант и Vault-ключ лежат файлами в каталоге кейса; изоляция процесса-подписанта
-  пока концептуальная (важно для продакшена, не для симулятора).
-- Роутинг `task_class × provider` хранится в БД кейса, а не в общей БД.
+- Вместо реального API используется `FakeSota`; боевой клиент подключается через протокол `SotaClient`.
+- Ключи `vault.key` и `signing.key` лежат рядом в каталоге кейса (в продакшене подписанта выносят в изолированный процесс).
+- Таблица `routing` (`класс задачи × провайдер → минимальный tier`) хранится внутри БД конкретного кейса.

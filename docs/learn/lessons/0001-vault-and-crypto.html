@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Урок 1: Vault, SHA-256 и HMAC — splitbrain-sim</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script src="../assets/nav.js" defer></script>
+  <script src="../assets/crypto-demo.js" defer></script>
+  <script src="../assets/quiz.js" defer></script>
+</head>
+<body>
+  <header id="site-nav" class="topbar" data-base=".." data-current="0001"></header>
+
+  <main>
+    <p class="eyebrow">Урок 01 из 04 · Криптография и сейф</p>
+    <h1>Сейф, SHA-256 и HMAC без магии</h1>
+    <p class="lead">
+      Разберёмся, зачем в <code>splitbrain/vault.py</code> у одной и той же сущности сразу два
+      идентификатора — <code>commitment</code> и <code>token</code> — и почему обычный <code>json.dumps</code>
+      сломает хеширование.
+    </p>
+
+    <h2>1. Три понятия, которые нужно знать</h2>
+    <ul>
+      <li>
+        <strong>Canonical JSON (канонический JSON, RFC 8785).</strong> Обычный словарь
+        <code>{"b": 1, "a": 2}</code> и <code>{"a": 2, "b": 1}</code> для Python равны, но в байтах
+        отличаются — значит и хеш у них разный. Поэтому <code>canonical.py</code> всегда сортирует
+        ключи и убирает пробелы.
+      </li>
+      <li>
+        <strong>SHA-256</strong> — криптографический отпечаток данных (64 hex-символа).
+        Сделайте 1 правку в строке — отпечаток изменится до неузнаваемости. Но обычный SHA-256
+        <em>можно перебрать по словарю</em> (если я догадался, что строка — имя <code>Иван Петров</code>,
+        я легко посчитаю его SHA-256 сам).
+      </li>
+      <li>
+        <strong>HMAC-SHA256</strong> — тот же хеш, но замешанный с секретным ключом <code>vault.key</code>.
+        Не зная ключ, никто снаружи не проверит, соответствует ли <code>commitment</code> строке
+        <code>petrov_92</code>.
+      </li>
+    </ul>
+
+    <div class="callout python">
+      <span class="callout-title">Аналогия из Python-бэкенда</span>
+      <strong><code>commitment</code></strong> = постоянный <code>user_id</code> в базе и чеках (стабилен весь кейс).<br>
+      <strong><code>token</code></strong> = временный случайный <code>session_id</code>, который вы отдаёте наружу в API (живёт одну <strong>эпоху <code>epoch</code></strong>). Вы можете сбросить сессии через <code>rotate_epoch()</code>, и ни один старый чек не сломается!
+    </div>
+
+    <h2>2. Почему важна нормализация <code>canonical_value</code></h2>
+    <p>
+      Если в одном источнике встретилось <code>"Petrov_92"</code>, а в другом <code>" petrov_92 "</code>,
+      без нормализации Vault создал бы два разных узла. Функция <code>canonical_value()</code> в
+      <code>vault.py</code> делает <code>NFKC</code> + <code>strip()</code> + <code>casefold()</code>,
+      после чего считает <code>HMAC(vault.key, canonical_json([kind, value]))</code>.
+    </p>
+
+    <div class="lab" id="vault-lab">
+      <div class="lab-header">
+        <strong>Лаборатория: покрутите Vault вживую</strong>
+        <span class="lab-badge">интерактив</span>
+      </div>
+      <p style="font-size:0.92rem;color:var(--ink-muted)">
+        Попробуйте написать <code>Petrov_92</code>, потом <code> petrov_92 </code> (с пробелами и регистром),
+        а затем нажмите «Ротировать эпоху». Посмотрите, что меняется, а что остаётся прежним.
+      </p>
+      <div class="controls">
+        <select id="lab-kind" aria-label="Тип сущности">
+          <option value="handle">handle</option>
+          <option value="person">person</option>
+          <option value="email_domain">email_domain</option>
+        </select>
+        <input type="text" id="lab-value" value="Petrov_92" style="min-width:210px" aria-label="Значение">
+        <button type="button" class="btn primary" id="btn-rotate">Ротировать эпоху (rotate_epoch)</button>
+      </div>
+      <div class="kv-grid">
+        <div class="kv-key">canonical_value</div>
+        <div class="kv-val" id="out-canon"></div>
+        <div class="kv-key">SHA-256 (без ключа)</div>
+        <div class="kv-val" id="out-sha"></div>
+        <div class="kv-key">commitment (HMAC)</div>
+        <div class="kv-val" id="out-hmac"></div>
+        <div class="kv-key">Текущая эпоха (epoch)</div>
+        <div class="kv-val" id="out-epoch"></div>
+        <div class="kv-key">token для SOTA</div>
+        <div class="kv-val" id="out-token"></div>
+      </div>
+    </div>
+
+    <div id="quiz-0001"></div>
+
+    <h2>Первоисточники и код</h2>
+    <ul>
+      <li>Код в репозитории: <code>splitbrain/vault.py</code>, <code>splitbrain/canonical.py</code>, <code>tests/test_vault.py</code>.</li>
+      <li>Официальная документация Python: <a href="https://docs.python.org/3/library/hmac.html" target="_blank" rel="noopener">модуль <code>hmac</code></a> и <a href="https://docs.python.org/3/library/hashlib.html" target="_blank" rel="noopener"><code>hashlib</code></a>.</li>
+      <li>Стандарты: <a href="https://datatracker.ietf.org/doc/html/rfc2104" target="_blank" rel="noopener">RFC 2104 (HMAC)</a> и <a href="https://datatracker.ietf.org/doc/html/rfc8785" target="_blank" rel="noopener">RFC 8785 (JSON Canonicalization Scheme)</a>.</li>
+      <li>Справочник: <a href="../reference/cheatsheet.html">Шпаргалка по всем терминам</a>.</li>
+    </ul>
+
+    <div class="ask-agent">
+      <strong>Есть вопрос?</strong> Спросите агента в чате — например: «почему в <code>vault.py</code> для <code>token</code> используют <code>secrets.token_hex(5)</code>, а не просто <code>random</code>?»
+    </div>
+
+    <div class="lesson-footer">
+      <a href="../index.html">← Оглавление</a>
+      <a href="./0002-privacy-and-tokens.html">Урок 2: Приватность графа →</a>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const C = window.SplitBrainCrypto;
+      const SECRET = "demo-vault-secret-key-256bit";
+      let epoch = 1;
+      const tokenTable = new Map();
+
+      const kindEl = document.getElementById("lab-kind");
+      const valEl = document.getElementById("lab-value");
+      const outCanon = document.getElementById("out-canon");
+      const outSha = document.getElementById("out-sha");
+      const outHmac = document.getElementById("out-hmac");
+      const outEpoch = document.getElementById("out-epoch");
+      const outToken = document.getElementById("out-token");
+
+      function update() {
+        const kind = kindEl.value;
+        const norm = valEl.value.normalize("NFKC").trim().toLowerCase();
+        const payload = C.canonicalJson([kind, norm]);
+        const sha = C.sha256Hex(payload);
+        const comm = C.hmacSha256Hex(SECRET, payload);
+        const key = `${epoch}:${comm}`;
+        if (!tokenTable.has(key)) {
+          tokenTable.set(key, C.randomHex(10));
+        }
+        outCanon.textContent = payload;
+        outSha.textContent = sha.slice(0, 32) + "…";
+        outHmac.textContent = comm.slice(0, 32) + "… (не меняется при смене эпохи)";
+        outEpoch.textContent = `epoch = ${epoch}`;
+        outToken.textContent = `${tokenTable.get(key)} (10 случайных hex-символов)`;
+      }
+
+      kindEl.addEventListener("change", update);
+      valEl.addEventListener("input", update);
+      document.getElementById("btn-rotate").addEventListener("click", () => {
+        epoch += 1;
+        update();
+      });
+      update();
+
+      window.renderQuiz("quiz-0001", "0001", [
+        {
+          prompt: "Зачем в Vault для commitment используют HMAC с ключом, а не обычный SHA-256?",
+          options: [
+            "Чтобы быстрее считать хеш длинных строк в Python",
+            "Чтобы посторонний не подобрал значение по словарю",
+            "Чтобы уменьшить длину итоговой строки до 10 знаков"
+          ],
+          answer: 1,
+          explanation: "Обычный SHA-256 может посчитать кто угодно и сравнить со словарём имён. HMAC замешивает секретный vault.key, делая перебор невозможным."
+        },
+        {
+          prompt: "Что произойдёт со старыми квитанциями после вызова vault.rotate_epoch()?",
+          options: [
+            "Квитанции останутся валидными по постоянному commitment",
+            "Квитанции придётся заново подписать новым ключом",
+            "Квитанции автоматически удалятся из таблицы receipts"
+          ],
+          answer: 0,
+          explanation: "Ротация меняет только временные токены для SOTA. Квитанции опираются на постоянный commitment, поэтому история проверок не ломается."
+        },
+        {
+          prompt: "Для чего перед хешированием словарь прогоняют через canonical_json?",
+          options: [
+            "Чтобы зашифровать все строковые значения в base64",
+            "Чтобы сжать файл базы данных SQLite перед записью",
+            "Чтобы одинаковые данные всегда давали одни байты"
+          ],
+          answer: 2,
+          explanation: "Разный порядок ключей или пробелы меняют байты JSON, а значит полностью меняют SHA-256. Канонический JSON делает сериализацию детерминированной."
+        }
+      ]);
+    });
+  </script>
+</body>
+</html>
