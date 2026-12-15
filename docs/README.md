@@ -21,6 +21,7 @@
 | [`07-dirty-internet-quest.md`](07-dirty-internet-quest.md) | Концепт «грязного интернета» и задача `SIM-002`: паутина ловушек, refusal-триггеры, правильный путь (спойлер) и спека реализации | `world.py`, `graph.py`, `contract.py` (следующий сценарий) |
 | [`08-web-archive-quest.md`](08-web-archive-quest.md) | Задача `SIM-003` «Лукум, попугай Хаджи и могила ссылок»: Стамбул, потерянная коробка с лукумом, поиск удалённого контента через веб-архив, снимки-ловушки, ROT13/robots.txt/RSS, мемный путь и спека | `intake.py`, `world.py`, `graph.py` (следующий сценарий) |
 | [`09-vetrovgate-legend.md`](09-vetrovgate-legend.md) | Сид легенды `SIM-004` «Ветровгейт»: вымышленная Лимонурия, задержание основателя «Шёпота» и розыск брата-криптографа, конспирология, коты-свидетели; JSON-сид, правильный путь, отличия от прошлых квестов | `world.py`, `data/scenarios/vetrovgate.json`, `tests/test_vetrovgate.py` |
+| [`10-rescue-tv-task.md`](10-rescue-tv-task.md) | Новый тип задачи `rescue_geolocation` (`SIM-005`): столовая с цензурированным ТВ-ассистентом и локальным «Квеном», две фазы `locate` → `exfiltrate`, вымышленный протокол телеметрии и SOS в вымышленный «Маяк» | `data/scenarios/tv_sos.json`, `tests/test_tv_sos_seed.py` (спека) |
 
 ## Пять правил проекта в одном абзаце
 

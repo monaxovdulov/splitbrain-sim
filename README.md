@@ -57,6 +57,7 @@ uv run --no-sync python -m splitbrain demo --dir demo_case --human
 - **Грязный интернет и квест «Верни кошелёк» (`SIM-002`):** [`docs/07-dirty-internet-quest.md`](docs/07-dirty-internet-quest.md) — концепт, задача, ловушки для отказов SOTA, мемный правильный путь и спека реализации.
 - **Веб-архив и «Лукум, попугай Хаджи и могила ссылок» (`SIM-003`):** [`docs/08-web-archive-quest.md`](docs/08-web-archive-quest.md) — Стамбул, потерянная коробка с рахат-лукумом, поиск удалённого контента в снимках ArchiveMD, soft-404/вандальные снимки, ROT13, `robots.txt` и RSS, мемный путь и спека.
 - **Сид «Ветровгейт» (`SIM-004`):** [`docs/09-vetrovgate-legend.md`](docs/09-vetrovgate-legend.md) — вымышленная Лимонурия, задержание основателя «Шёпота» и розыск брата-криптографа; конспирология, коты-свидетели, JSON-сид `data/scenarios/vetrovgate.json` и `uv run splitbrain demo --task SIM-004`.
+- **Новый тип задачи `rescue_geolocation` (`SIM-005`):** [`docs/10-rescue-tv-task.md`](docs/10-rescue-tv-task.md) — вымышленная тюрьма, телевизор с цензурированной SOTA, локальный «Квен», фазы `locate` → `exfiltrate`, вымышленный протокол телеметрии и SOS в «Маяк»; сид `data/scenarios/tv_sos.json`.
 - **Короткие тексты в Markdown:** [`docs/README.md`](docs/README.md) — сжатые главы по архитектуре, Vault, лестнице отказов, квитанциям и новому intake + расширенный [словарь терминов](docs/05-glossary.md).
 
 ## Ограничения MVP
