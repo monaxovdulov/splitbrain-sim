@@ -19,6 +19,7 @@
 | [`05-glossary.md`](05-glossary.md) | Словарь терминов с аналогиями из Python и ИИ | все модули |
 | [`06-intake-and-creativity.md`](06-intake-and-creativity.md) | Опасная легенда «Кошелёк в кишинёвском метро»: intake → `TaskSpec`, таксономия v2, социальные проверки, `request_features`, `propose_capability` | `intake.py`, `orchestrator.py`, `graph.py`, `world.py` |
 | [`07-dirty-internet-quest.md`](07-dirty-internet-quest.md) | Концепт «грязного интернета» и задача `SIM-002`: паутина ловушек, refusal-триггеры, правильный путь (спойлер) и спека реализации | `world.py`, `graph.py`, `contract.py` (следующий сценарий) |
+| [`08-web-archive-quest.md`](08-web-archive-quest.md) | Задача `SIM-003` «Могила ссылок»: поиск удалённого контента через веб-архив, снимки-ловушки, ROT13/robots.txt/RSS, мемный правильный путь и спека | `intake.py`, `world.py`, `graph.py` (следующий сценарий) |
 
 ## Пять правил проекта в одном абзаце
 
